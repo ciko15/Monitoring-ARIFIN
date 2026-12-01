@@ -1099,8 +1099,8 @@
                                 <button id="rassStopBtn" onclick="window.stopRassAuditSession()" style="display: none; padding: 5px 12px; background: rgba(239, 68, 68, 0.2); border: 1px solid #ef4444; border-radius: 4px; color: #f87171; font-size: 11px; font-weight: 700; cursor: pointer;">
                                     <i class="fas fa-stop"></i> Hentikan
                                 </button>
-                                <button onclick="window.exportRassAuditCsv()" style="padding: 5px 12px; background: rgba(56, 189, 248, 0.15); border: 1px solid #38bdf8; border-radius: 4px; color: #38bdf8; font-size: 11px; font-weight: 700; cursor: pointer;">
-                                    <i class="fas fa-file-csv"></i> Ekspor Laporan
+                                <button onclick="window.exportRassAuditPdf()" style="padding: 5px 12px; background: rgba(56, 189, 248, 0.15); border: 1px solid #38bdf8; border-radius: 4px; color: #38bdf8; font-size: 11px; font-weight: 700; cursor: pointer;">
+                                    <i class="fas fa-file-pdf"></i> Ekspor Laporan PDF
                                 </button>
                             </div>
                         </div>
@@ -3498,28 +3498,135 @@
         if (statusEl) statusEl.textContent = 'Sesi audit dihentikan. Silakan ekspor laporan atau mulai sesi baru.';
     };
 
-    window.exportRassAuditCsv = function () {
+    window.exportRassAuditPdf = function () {
         const m = _rassSession.lastMetrics || {};
-        const rows = [
-            ['Metrik', 'Nilai'],
-            ['Waktu Ekspor', new Date().toISOString()],
-            ['Jumlah Scan CAT034', m.scan_count ?? 0],
-            ['Probability of Detection (Pd %)', m.pd_pct ?? 'N/A'],
-            ['Jitter Antena (ms)', m.jitter_ms ?? 'N/A'],
-            ['Missing Sector Events', m.missing_sector_events ?? 0],
-            ['Scan Gap Events', m.scan_gap_events ?? 0],
-            ['Validitas Mode-A (%)', m.mode_a_valid_pct ?? 'N/A'],
-            ['Validitas Mode-C (%)', m.mode_c_valid_pct ?? 'N/A'],
-            ['Rata-rata Coverage Aktual (NM)', m.avg_observed_range_nm ?? 0]
-        ];
-        const csv = rows.map(r => r.join(',')).join('\n');
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `audit_rass_radar_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.csv`;
-        a.click();
-        URL.revokeObjectURL(url);
+        const { src, data } = _activeRadarSourceId ? findRadarSourceAndData(_activeRadarSourceId) : { src: null, data: null };
+        const radarName = (src && src.name) || (data && data.radar_name) || 'Radar MSSR';
+        const radarId = (data && data.radar_id) || '—';
+        const audit = (data && data.audit_data) || {};
+        const sectors = Array.isArray(audit.coverage_sectors) ? audit.coverage_sectors : [];
+        const incidents = Array.isArray(m.incidents) ? m.incidents : [];
+        const recs = Array.isArray(m.recommendations) ? m.recommendations : [];
+
+        // Ambil gambar diagram Polar Coverage langsung dari canvas
+        let coverageImg = '';
+        const covCanvas = document.getElementById('radarCoverageCanvas');
+        if (covCanvas) {
+            try {
+                coverageImg = covCanvas.toDataURL('image/png');
+            } catch (e) { }
+        }
+
+        const win = window.open('', '_blank', 'width=960,height=800');
+        if (!win) {
+            alert('Popup diblokir browser. Izinkan popup untuk mencetak laporan PDF.');
+            return;
+        }
+
+        const html = `<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Laporan Audit Kesehatan Radar (RASS) - ${radarName}</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; margin: 24px; font-size: 12px; }
+  h1 { font-size: 18px; margin: 0 0 4px 0; color: #0369a1; }
+  .meta { color: #475569; font-size: 11px; margin-bottom: 16px; border-bottom: 2px solid #0284c7; padding-bottom: 8px; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+  .kpi-box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; background: #f8fafc; }
+  .kpi-label { font-size: 10px; font-weight: 700; color: #64748b; }
+  .kpi-val { font-size: 18px; font-weight: 800; color: #0f172a; margin: 4px 0; }
+  .kpi-sub { font-size: 10px; color: #64748b; }
+  .two-col { display: grid; grid-template-columns: 300px 1fr; gap: 16px; margin-bottom: 16px; align-items: start; }
+  .card { border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; }
+  .card-title { font-size: 11px; font-weight: 800; color: #0369a1; margin-bottom: 8px; text-transform: uppercase; }
+  table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+  th, td { border: 1px solid #e2e8f0; padding: 5px 7px; text-align: left; }
+  th { background: #f1f5f9; font-weight: 700; color: #334155; }
+  .rec-item { border-left: 3px solid #0284c7; background: #f8fafc; padding: 6px 10px; margin-bottom: 6px; }
+  .rec-crit { border-left-color: #dc2626; background: #fef2f2; }
+  .rec-warn { border-left-color: #d97706; background: #fffbeb; }
+  .cov-wrap { background: #091322; border-radius: 6px; padding: 8px; text-align: center; }
+  @media print { body { margin: 12px; } .no-print { display: none; } }
+</style>
+</head>
+<body>
+  <div class="no-print" style="margin-bottom:12px; text-align:right;">
+    <button onclick="window.print()" style="padding:6px 14px; background:#0284c7; color:#fff; border:none; border-radius:4px; font-weight:700; cursor:pointer;">Simpan sebagai PDF / Cetak</button>
+  </div>
+  <h1>LAPORAN AUDIT KESEHATAN RADAR (RASS-MODE)</h1>
+  <div class="meta">
+    <strong>Stasiun Radar:</strong> ${radarName} (SAC/SIC: ${radarId}) &nbsp;|&nbsp;
+    <strong>Waktu Ekspor:</strong> ${new Date().toLocaleString('id-ID')} &nbsp;|&nbsp;
+    <strong>Durasi Sesi:</strong> ${_rassSession.durationMin} Menit (${m.scan_count ?? 0} Scan CAT034)
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-box">
+      <div class="kpi-label">PROBABILITY OF DETECTION (Pd)</div>
+      <div class="kpi-val">${m.pd_pct !== null && m.pd_pct !== undefined ? m.pd_pct + '%' : '—'}</div>
+      <div class="kpi-sub">Dari ${m.scan_count ?? 0} putaran scan</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-label">TOTAL MISS DATA</div>
+      <div class="kpi-val">${m.total_miss_events ?? 0}</div>
+      <div class="kpi-sub">${m.missing_sector_events ?? 0} Sector | ${m.scan_gap_events ?? 0} Scan Gap</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-label">JITTER ANTENNA AKTUAL</div>
+      <div class="kpi-val">${m.jitter_ms !== null && m.jitter_ms !== undefined ? m.jitter_ms + ' ms' : '—'}</div>
+      <div class="kpi-sub">Stabilitas putaran antena</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-label">VALIDITAS MODE-A / MODE-C</div>
+      <div class="kpi-val">${m.mode_a_valid_pct ?? '—'}% / ${m.mode_c_valid_pct ?? '—'}%</div>
+      <div class="kpi-sub">${m.total_plots ?? 0} total plot CAT048</div>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div class="card">
+      <div class="card-title">Diagram Polar Coverage (16 Sektor)</div>
+      <div class="cov-wrap">
+        ${coverageImg ? `<img src="${coverageImg}" style="width:100%; max-width:270px; height:auto;" />` : '<div style="color:#94a3b8;padding:40px;">Diagram belum tersedia</div>'}
+      </div>
+      <div style="margin-top:8px; font-size:11px; text-align:center;">
+        Rata-rata Coverage Aktual: <strong>${m.avg_observed_range_nm ?? audit.avg_coverage_range_nm ?? 0} NM</strong>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Tabel Jangkauan per Sektor Azimuth</div>
+      <table>
+        <thead><tr><th>Sektor</th><th>Azimuth</th><th>Jangkauan Max</th><th>Target</th><th>Status</th></tr></thead>
+        <tbody>
+          ${sectors.length > 0 ? sectors.map(s => `<tr><td>SEC ${String(s.sector_index).padStart(2, '0')}</td><td>${s.azimuth_label}</td><td>${s.max_range_nm} NM</td><td>${s.active_targets || 0}</td><td>${s.status}</td></tr>`).join('') : '<tr><td colspan="5">Tidak ada data sektor</td></tr>'}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom: 14px;">
+    <div class="card-title">Rekomendasi Perbaikan & Tindak Lanjut</div>
+    ${recs.length > 0 ? recs.map(r => `<div class="rec-item ${r.severity === 'critical' ? 'rec-crit' : (r.severity === 'warning' ? 'rec-warn' : '')}"><strong>${r.title}</strong><br>${r.action}</div>`).join('') : '<div>Tidak ada rekomendasi khusus.</div>'}
+  </div>
+
+  <div class="card">
+    <div class="card-title">Log Miss Data & Anomali Stream (${incidents.length} Kejadian Terbaru)</div>
+    <table>
+      <thead><tr><th>Waktu</th><th>Jenis</th><th>Severity</th><th>Detail</th></tr></thead>
+      <tbody>
+        ${incidents.length > 0 ? incidents.slice(0, 20).map(inc => `<tr><td>${inc.timestamp ? new Date(inc.timestamp).toLocaleTimeString('id-ID') : '—'}</td><td>${inc.type}</td><td>${inc.severity}</td><td>${inc.detail}</td></tr>`).join('') : '<tr><td colspan="4">Tidak ada miss data tercatat.</td></tr>'}
+      </tbody>
+    </table>
+  </div>
+  <script>setTimeout(() => { window.print(); }, 400);</script>
+</body>
+</html>`;
+
+        win.document.open();
+        win.document.write(html);
+        win.document.close();
     };
 
     function updateRassAuditPanel(m) {
