@@ -289,23 +289,38 @@
             let inBps = p.in_bps ?? p.inBps;
             let outBps = p.out_bps ?? p.outBps;
 
-            // Hitung delta bps di client jika backend belum mengisi atau masih 'menghitung...' / null
-            if (inBps === null || inBps === undefined || inBps === 'menghitung...' || isNaN(inBps)) {
-                if (portHistory.has(portName)) {
-                    const prev = portHistory.get(portName);
+            // Hitung delta bps di client jika backend belum mengisi atau masih 'menghitung...' / null / 0
+            const prev = portHistory.get(portName);
+            const backendMissing = (inBps === null || inBps === undefined || inBps === 'menghitung...' || isNaN(inBps));
+            if (backendMissing) {
+                if (prev) {
                     const dt = (now - prev.time) / 1000;
-                    if (dt >= 1) {
-                        let dIn = inOct - prev.inOct;
-                        let dOut = outOct - prev.outOct;
-                        if (dIn >= 0 && dIn < 1e11) inBps = Math.round((dIn * 8) / dt);
-                        if (dOut >= 0 && dOut < 1e11) outBps = Math.round((dOut * 8) / dt);
+                    if (inOct !== prev.inOct || outOct !== prev.outOct) {
+                        if (dt >= 1) {
+                            let dIn = inOct - prev.inOct;
+                            let dOut = outOct - prev.outOct;
+                            if (dIn < 0 && prev.inOct <= 4294967295) dIn += 4294967296;
+                            if (dOut < 0 && prev.outOct <= 4294967295) dOut += 4294967296;
+                            if (dIn >= 0 && dIn < 1e11) inBps = Math.round((dIn * 8) / dt);
+                            if (dOut >= 0 && dOut < 1e11) outBps = Math.round((dOut * 8) / dt);
+                        }
+                    } else if (prev.lastInBps !== undefined || prev.lastOutBps !== undefined) {
+                        // Pertahankan nilai laju terakhir selama interval polling SNMP belum berganti
+                        inBps = prev.lastInBps ?? 0;
+                        outBps = prev.lastOutBps ?? 0;
                     }
                 }
             }
 
             // Simpan snapshot untuk putaran berikutnya jika octets berubah atau baru pertama kali
-            if (!portHistory.has(portName) || portHistory.get(portName).inOct !== inOct || portHistory.get(portName).outOct !== outOct) {
-                portHistory.set(portName, { inOct, outOct, time: now });
+            if (!prev || prev.inOct !== inOct || prev.outOct !== outOct) {
+                portHistory.set(portName, {
+                    inOct,
+                    outOct,
+                    time: now,
+                    lastInBps: (inBps !== null && inBps !== undefined && !isNaN(inBps)) ? Number(inBps) : prev?.lastInBps,
+                    lastOutBps: (outBps !== null && outBps !== undefined && !isNaN(outBps)) ? Number(outBps) : prev?.lastOutBps
+                });
             }
 
             // Evaluasi oper_status: jika ada traffic aktif (bps > 0 atau total octets > 0), port adalah 'up'

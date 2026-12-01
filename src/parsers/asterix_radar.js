@@ -12,6 +12,7 @@
 'use strict';
 
 const BaseParser = require('./base');
+const { recordCat034, recordCat048, getRassSummary } = require('./radar_rass_engine');
 
 const TIMEOUT_MS = 5000; // 5 detik tanpa data = disconnect
 
@@ -661,6 +662,7 @@ class AsterixRadarParser extends BaseParser {
             // 1. Decode format baku dan presisi ASTERIX CAT048 (Murni dari Plot Extractor radar)
             const decodedTargets = decodeCat048(rawData, this._lat, this._lon);
             if (decodedTargets && decodedTargets.length > 0) {
+                recordCat048(this._name || 'radar_default', decodedTargets);
                 for (const t of decodedTargets) {
                     if (!t || (t.range_nm === null && t.lat === null)) continue;
 
@@ -728,6 +730,7 @@ class AsterixRadarParser extends BaseParser {
 
         const decoded = decodeCat034(rawData, this._name, this._lat, this._lon);
         if (!decoded) return this._buildResult();
+        recordCat034(this._name || 'radar_default', decoded);
 
         // Latching (Menyimpan) data yang jarang muncul (seperti Antenna Rotation)
         // agar tidak tertimpa menjadi kosong ('—') oleh pesan Sector Marker
@@ -826,6 +829,7 @@ class AsterixRadarParser extends BaseParser {
                 targets_list:     this._lastTargetsList || '—', // Hanya list ID ringkas
                 targets_detail:   targetsArray,                // Data target lengkap untuk Canvas PPI Radar Scope
                 audit_data:       computeRadarAudit(targetsArray, this._lat, this._lon, this._name || 'radar_default'), // Data Audit Jangkauan Daya & Tilt Antena
+                rass_metrics:     getRassSummary(this._name || 'radar_default'), // Metrik RASS riil (Pd, Jitter, Miss Data, Coverage)
                 last_cat048:      this._lastCat048Time || '—',
                 data_source:      this._lastData ? this._lastData.data_source : '—'
             },

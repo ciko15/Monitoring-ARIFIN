@@ -28,6 +28,7 @@ const OID = {
     ifHCInOctets:[1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 6],
     ifHCOutOctets:[1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 10],
     ifHighSpeed: [1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 15],
+    ifSpeed:     [1, 3, 6, 1, 2, 1, 2, 2, 1, 5],
 
     // CPU & Memory Storage
     hrProcessorLoad: [1, 3, 6, 1, 2, 1, 25, 3, 3, 1, 2],
@@ -39,7 +40,9 @@ const OID = {
     // Hardware Health (Alcatel & RFC ENTITY)
     alcatelPSU:   auditConfig.oids.alcatelPowerSupplyStatus,
     alcatelFan:   auditConfig.oids.alcatelFanStatus,
-    alcatelStack: auditConfig.oids.alcatelStackStatus
+    alcatelStack: auditConfig.oids.alcatelStackStatus,
+    alcatelCpu:   [1, 3, 6, 1, 4, 1, 6486, 800, 1, 2, 1, 16, 1, 1, 1, 13], // healthDeviceCpuLatest (%)
+    alcatelMem:   [1, 3, 6, 1, 4, 1, 6486, 800, 1, 2, 1, 16, 1, 1, 1, 9]   // healthDeviceMemoryLatest (%)
 };
 
 const TYPE_RAM = '1.3.6.1.2.1.25.2.1.2';
@@ -265,13 +268,14 @@ async function pollSNMP(host, community = 'public', options = {}) {
             snmpWalkSafe(session, OID.ifOperStatus, 3500)
         ]);
 
-        // Batch B: Trafik Octets & Speed (5 walks)
-        const [ifInOctVbs, ifOutOctVbs, ifHCInOctVbs, ifHCOutOctVbs, ifHighSpeedVbs] = await Promise.all([
+        // Batch B: Trafik Octets & Speed (6 walks)
+        const [ifInOctVbs, ifOutOctVbs, ifHCInOctVbs, ifHCOutOctVbs, ifHighSpeedVbs, ifSpeedVbs] = await Promise.all([
             snmpWalkSafe(session, OID.ifInOctets, 3500),
             snmpWalkSafe(session, OID.ifOutOctets, 3500),
             isV1 ? Promise.resolve([]) : snmpWalkSafe(session, OID.ifHCInOctets, 3000),
             isV1 ? Promise.resolve([]) : snmpWalkSafe(session, OID.ifHCOutOctets, 3000),
-            snmpWalkSafe(session, OID.ifHighSpeed, 3000)
+            snmpWalkSafe(session, OID.ifHighSpeed, 3000),
+            snmpWalkSafe(session, OID.ifSpeed, 3000)
         ]);
 
         // Batch C: Discards, Errors, LastChange (5 walks)
@@ -292,7 +296,9 @@ async function pollSNMP(host, community = 'public', options = {}) {
             storageUsedVbs,
             psuVbs,
             fanVbs,
-            stackVbs
+            stackVbs,
+            alcatelCpuVbs,
+            alcatelMemVbs
         ] = await Promise.all([
             snmpWalkSafe(session, OID.hrProcessorLoad, 3000),
             snmpWalkSafe(session, OID.hrStorageType, 3000),
@@ -301,7 +307,9 @@ async function pollSNMP(host, community = 'public', options = {}) {
             snmpWalkSafe(session, OID.hrStorageUsed, 3000),
             isAlcatelSwitch ? snmpWalkSafe(session, OID.alcatelPSU, 3000) : Promise.resolve([]),
             isAlcatelSwitch ? snmpWalkSafe(session, OID.alcatelFan, 3000) : Promise.resolve([]),
-            isAlcatelSwitch ? snmpWalkSafe(session, OID.alcatelStack, 3000) : Promise.resolve([])
+            isAlcatelSwitch ? snmpWalkSafe(session, OID.alcatelStack, 3000) : Promise.resolve([]),
+            isAlcatelSwitch ? snmpWalkSafe(session, OID.alcatelCpu, 3000) : Promise.resolve([]),
+            isAlcatelSwitch ? snmpWalkSafe(session, OID.alcatelMem, 3000) : Promise.resolve([])
         ]);
 
         const descrMap = toIndexMap(ifDescrVbs);
@@ -318,6 +326,7 @@ async function pollSNMP(host, community = 'public', options = {}) {
         const hcInMap = toIndexMap(ifHCInOctVbs);
         const hcOutMap = toIndexMap(ifHCOutOctVbs);
         const speedMap = toIndexMap(ifHighSpeedVbs);
+        const legacySpeedMap = toIndexMap(ifSpeedVbs);
 
         const interfaceIndexes = buildInterfaceIndexes(descrMap, ifNameMap, operMap, adminMap, inOctMap, outOctMap, hcInMap, hcOutMap);
 
@@ -326,7 +335,9 @@ async function pollSNMP(host, community = 'public', options = {}) {
             const name = normalizeInterfaceName(rawName);
             const inOctets = parseCounter(hcInMap[idx] ?? inOctMap[idx]);
             const outOctets = parseCounter(hcOutMap[idx] ?? outOctMap[idx]);
-            const speedMbps = speedMap[idx] !== undefined ? Number(speedMap[idx]) : 0;
+            const highSpeed = speedMap[idx] !== undefined ? Number(speedMap[idx]) : 0;
+            const legacySpeedBps = legacySpeedMap[idx] !== undefined ? Number(legacySpeedMap[idx]) : 0;
+            const speedMbps = highSpeed > 0 ? highSpeed : (legacySpeedBps > 0 ? Math.round(legacySpeedBps / 1000000) : 0);
             const adminStatus = adminMap[idx] !== undefined ? Number(adminMap[idx]) : 1;
 
             // Jika operMap terisi gunakan itu, namun jika operMap tidak terdefinisi/timeout tapi port memiliki traffic octets (> 0), tandai sebagai up
@@ -360,7 +371,7 @@ async function pollSNMP(host, community = 'public', options = {}) {
         const downInterfaces = interfaces.filter((iface) => iface.status !== 'up' && iface.status !== 'unknown');
         const busiest = interfaces
             .filter((iface) => iface.totalOctets > 0)
-            .sort((a, b) => b.totalOctets - a.totalOctets)[0] || null;
+            .sort((a, b) => b.totalOctets - a.totalOctets)[0] || activeInterfaces[0] || null;
 
         // 3. Baca Suhu & Sensor
         const tempInfo = await readSwitchTemperature(session, sysObjectID);
@@ -376,6 +387,13 @@ async function pollSNMP(host, community = 'public', options = {}) {
             const loads = cpuVbs.map(v => Number(v.value)).filter(v => Number.isFinite(v));
             if (loads.length > 0) {
                 cpuUsage = Math.round(loads.reduce((a, b) => a + b, 0) / loads.length);
+            }
+        }
+        // Fallback Alcatel Enterprise MIB (healthDeviceCpuLatest) jika HOST-RESOURCES kosong/0
+        if ((cpuUsage === null || cpuUsage === 0) && alcatelCpuVbs && alcatelCpuVbs.length > 0) {
+            const alcCpu = alcatelCpuVbs.map(v => Number(v.value)).filter(v => Number.isFinite(v) && v >= 0 && v <= 100);
+            if (alcCpu.length > 0) {
+                cpuUsage = Math.round(alcCpu.reduce((a, b) => a + b, 0) / alcCpu.length);
             }
         }
 
@@ -402,6 +420,13 @@ async function pollSNMP(host, community = 'public', options = {}) {
         }
         if (ramTotalMb > 0) {
             ramUsagePct = Math.round((ramUsedMb / ramTotalMb) * 1000) / 10;
+        }
+        // Fallback Alcatel Enterprise MIB (healthDeviceMemoryLatest) jika hrStorageTable kosong/0
+        if ((ramUsagePct === null || ramUsagePct === 0) && alcatelMemVbs && alcatelMemVbs.length > 0) {
+            const alcMem = alcatelMemVbs.map(v => Number(v.value)).filter(v => Number.isFinite(v) && v >= 0 && v <= 100);
+            if (alcMem.length > 0) {
+                ramUsagePct = Math.round((alcMem.reduce((a, b) => a + b, 0) / alcMem.length) * 10) / 10;
+            }
         }
 
         // 6. Evaluasi Hardware Health (PSU, Fan, Stack)

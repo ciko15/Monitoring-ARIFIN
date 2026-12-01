@@ -2942,6 +2942,15 @@
                 });
             }
         } else if (parserId === 'snmp_network_basic') {
+            const auditIfaces = Array.isArray(data.audit_switch?.interfaces) ? data.audit_switch.interfaces : (Array.isArray(data.active_interfaces) ? data.active_interfaces : []);
+            const derivedTop = auditIfaces
+                .slice()
+                .sort((a, b) => ((Number(b.inOctets ?? b.in_octets) || 0) + (Number(b.outOctets ?? b.out_octets) || 0)) - ((Number(a.inOctets ?? a.in_octets) || 0) + (Number(a.outOctets ?? a.out_octets) || 0)))[0] || null;
+            const topName = (data.top_interface_name && data.top_interface_name !== '—') ? data.top_interface_name : (derivedTop?.name || '—');
+            const topStatus = (data.top_interface_status && data.top_interface_status !== '—') ? data.top_interface_status : (derivedTop ? ((derivedTop.operStatus === 1 || derivedTop.oper_status === 'up' || derivedTop.status === 'up') ? 'up' : 'down') : '—');
+            const topInOct = (data.top_interface_in_octets !== undefined && data.top_interface_in_octets !== '—') ? data.top_interface_in_octets : (derivedTop ? String(derivedTop.inOctets ?? derivedTop.in_octets ?? 0) : '—');
+            const topOutOct = (data.top_interface_out_octets !== undefined && data.top_interface_out_octets !== '—') ? data.top_interface_out_octets : (derivedTop ? String(derivedTop.outOctets ?? derivedTop.out_octets ?? 0) : '—');
+
             sections.push({
                 title: 'SISTEM JARINGAN', params: [
                     ['Konektivitas', data.connectivity || '—'],
@@ -2951,19 +2960,21 @@
                     ['OS', data.operating_system || '—'],
                     ['Uptime', data.sys_uptime || '—'],
                     ['Lokasi', data.sys_location || '—'],
+                    ['Beban CPU', data.cpu_usage !== undefined && data.cpu_usage !== '—' ? `${data.cpu_usage}%` : '—'],
+                    ['Penggunaan RAM', data.ram_usage_pct !== undefined && data.ram_usage_pct !== '—' ? `${data.ram_usage_pct}%` : '—'],
                 ]
             });
             sections.push({
                 title: 'INTERFACE', params: [
                     ['Total Interface', formatSnmpMetricValue('interface_count', data.interface_count)],
-                    ['Top Interface', data.top_interface_name || '—'],
+                    ['Top Interface', topName],
                     ['Interface Up', formatSnmpMetricValue('active_interface_count', data.active_interface_count)],
                     ['Interface Down', formatSnmpMetricValue('down_interface_count', data.down_interface_count)],
                     ['Port Aktif', data.active_interfaces_summary || '—'],
                     ['Port Tidak Aktif', data.down_interfaces_summary || '—'],
-                    ['Status Top Interface', data.top_interface_status || '—'],
-                    ['In Octets', formatSnmpMetricValue('top_interface_in_octets', data.top_interface_in_octets)],
-                    ['Out Octets', formatSnmpMetricValue('top_interface_out_octets', data.top_interface_out_octets)],
+                    ['Status Top Interface', topStatus],
+                    ['In Octets', formatSnmpMetricValue('top_interface_in_octets', topInOct)],
+                    ['Out Octets', formatSnmpMetricValue('top_interface_out_octets', topOutOct)],
                     ['Temperature', formatSnmpMetricValue('temperature_c', data.temperature_c)],
                     ['Temp Sensor', data.temperature_sensor_name || '—'],
                 ]

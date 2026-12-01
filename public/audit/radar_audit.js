@@ -1076,6 +1076,65 @@
 
                 <!-- VIEW 2: AUDIT JANGKAUAN & TILT ANTENA -->
                 <div id="radarAuditView" class="radar-audit-content" style="display: none;">
+                    <!-- Row 0: Kontrol Sesi Audit RASS (30 Menit) & KPI Kesehatan Riil -->
+                    <div style="background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(0, 212, 255, 0.35); border-radius: 8px; padding: 14px 18px; display: flex; flex-direction: column; gap: 12px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                            <div>
+                                <div style="font-size: 12px; font-weight: 800; color: #00d4ff; letter-spacing: 0.5px;">
+                                    <i class="fas fa-stopwatch"></i> SESI AUDIT KESEHATAN RADAR (RASS-MODE)
+                                </div>
+                                <div style="font-size: 10.5px; color: #94a3b8; margin-top: 2px;" id="rassSessionStatusText">
+                                    Siap memulai perekaman sampel stream ASTERIX (Tanpa database berat — In-Memory Ring Buffer)
+                                </div>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                <select id="rassDurationSelect" style="background: #0f172a; color: #e2e8f0; border: 1px solid #334155; border-radius: 4px; padding: 4px 8px; font-size: 11px;">
+                                    <option value="15">Durasi: 15 Menit</option>
+                                    <option value="30" selected>Durasi: 30 Menit (Standar)</option>
+                                    <option value="60">Durasi: 60 Menit</option>
+                                </select>
+                                <button id="rassStartBtn" onclick="window.startRassAuditSession()" style="padding: 5px 12px; background: rgba(16, 185, 129, 0.2); border: 1px solid #10b981; border-radius: 4px; color: #34d399; font-size: 11px; font-weight: 700; cursor: pointer;">
+                                    <i class="fas fa-play"></i> Mulai Audit
+                                </button>
+                                <button id="rassStopBtn" onclick="window.stopRassAuditSession()" style="display: none; padding: 5px 12px; background: rgba(239, 68, 68, 0.2); border: 1px solid #ef4444; border-radius: 4px; color: #f87171; font-size: 11px; font-weight: 700; cursor: pointer;">
+                                    <i class="fas fa-stop"></i> Hentikan
+                                </button>
+                                <button onclick="window.exportRassAuditCsv()" style="padding: 5px 12px; background: rgba(56, 189, 248, 0.15); border: 1px solid #38bdf8; border-radius: 4px; color: #38bdf8; font-size: 11px; font-weight: 700; cursor: pointer;">
+                                    <i class="fas fa-file-csv"></i> Ekspor Laporan
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Progress Bar Sesi Audit -->
+                        <div style="width: 100%; height: 6px; background: #0f172a; border-radius: 3px; overflow: hidden; border: 1px solid rgba(255,255,255,0.06);">
+                            <div id="rassProgressBar" style="width: 0%; height: 100%; background: linear-gradient(90deg, #00d4ff, #10b981); transition: width 0.5s ease;"></div>
+                        </div>
+
+                        <!-- 4 KPI RASS Riil -->
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px;">
+                            <div style="background: rgba(8, 16, 32, 0.65); border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; padding: 10px;">
+                                <div style="font-size: 10px; color: #94a3b8; font-weight: 700;">PROBABILITY OF DETECTION (Pd)</div>
+                                <div style="font-size: 20px; font-weight: 800; color: #00ff88; font-family: monospace;" id="rassValPd">—</div>
+                                <div style="font-size: 10px; color: #64748b;" id="rassSubPd">Menunggu sampel scan</div>
+                            </div>
+                            <div style="background: rgba(8, 16, 32, 0.65); border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; padding: 10px;">
+                                <div style="font-size: 10px; color: #94a3b8; font-weight: 700;">TOTAL MISS DATA (SECTOR / SCAN)</div>
+                                <div style="font-size: 20px; font-weight: 800; color: #00ff88; font-family: monospace;" id="rassValMiss">0</div>
+                                <div style="font-size: 10px; color: #64748b;" id="rassSubMiss">0 Sector | 0 Scan Gap</div>
+                            </div>
+                            <div style="background: rgba(8, 16, 32, 0.65); border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; padding: 10px;">
+                                <div style="font-size: 10px; color: #94a3b8; font-weight: 700;">JITTER ANTENNA AKTUAL</div>
+                                <div style="font-size: 20px; font-weight: 800; color: #00d4ff; font-family: monospace;" id="rassValJitter">—</div>
+                                <div style="font-size: 10px; color: #64748b;" id="rassSubJitter">0 putaran scan terukur</div>
+                            </div>
+                            <div style="background: rgba(8, 16, 32, 0.65); border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; padding: 10px;">
+                                <div style="font-size: 10px; color: #94a3b8; font-weight: 700;">VALIDITAS MODE-A / MODE-C</div>
+                                <div style="font-size: 20px; font-weight: 800; color: #e2e8f0; font-family: monospace;" id="rassValModeAC">—</div>
+                                <div style="font-size: 10px; color: #64748b;" id="rassSubModeAC">0 total plot CAT048</div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px;">
                         <div class="radar-audit-card">
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
@@ -1185,6 +1244,27 @@
                                         <tr><td colspan="5" style="text-align: center; color: #64748b; padding: 15px;">Memuat data audit...</td></tr>
                                     </tbody>
                                 </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Row 4: Log Miss Data & Rekomendasi Perbaikan Otomatis -->
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+                        <div class="radar-audit-card" style="display: flex; flex-direction: column; gap: 8px;">
+                            <div style="font-size: 11px; font-weight: 700; color: #ffaa00; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 6px;">
+                                <i class="fas fa-exclamation-circle"></i> LOG MISS DATA & ANOMALI STREAM (TERBARU)
+                            </div>
+                            <div id="rassMissLogContainer" style="max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; font-size: 11px;">
+                                <div style="color: #64748b; text-align: center; padding: 12px;">Belum ada miss data tercatat.</div>
+                            </div>
+                        </div>
+
+                        <div class="radar-audit-card" style="display: flex; flex-direction: column; gap: 8px;">
+                            <div style="font-size: 11px; font-weight: 700; color: #38bdf8; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 6px;">
+                                <i class="fas fa-tools"></i> REKOMENDASI PERBAIKAN & TINDAK LANJUT
+                            </div>
+                            <div id="rassRecommendationsContainer" style="max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; font-size: 11px;">
+                                <div style="color: #64748b; text-align: center; padding: 12px;">Menunggu hasil analisis...</div>
                             </div>
                         </div>
                     </div>
@@ -3387,6 +3467,149 @@
 
         if (_currentRadarTab === 'audit') {
             drawRadarCoveragePolar(audit);
+        }
+
+        // Update RASS-Mode KPI, Session Progress, Miss Data Log, & Recommendations
+        updateRassAuditPanel(data.rass_metrics || {});
+    }
+
+    let _rassSession = { active: false, startTime: null, durationMin: 30, lastMetrics: null };
+
+    window.startRassAuditSession = function () {
+        const sel = document.getElementById('rassDurationSelect');
+        const mins = sel ? parseInt(sel.value, 10) || 30 : 30;
+        _rassSession.active = true;
+        _rassSession.startTime = Date.now();
+        _rassSession.durationMin = mins;
+        const startBtn = document.getElementById('rassStartBtn');
+        const stopBtn = document.getElementById('rassStopBtn');
+        if (startBtn) startBtn.style.display = 'none';
+        if (stopBtn) stopBtn.style.display = 'inline-flex';
+        updateRassAuditPanel(_rassSession.lastMetrics || {});
+    };
+
+    window.stopRassAuditSession = function () {
+        _rassSession.active = false;
+        const startBtn = document.getElementById('rassStartBtn');
+        const stopBtn = document.getElementById('rassStopBtn');
+        if (startBtn) startBtn.style.display = 'inline-flex';
+        if (stopBtn) stopBtn.style.display = 'none';
+        const statusEl = document.getElementById('rassSessionStatusText');
+        if (statusEl) statusEl.textContent = 'Sesi audit dihentikan. Silakan ekspor laporan atau mulai sesi baru.';
+    };
+
+    window.exportRassAuditCsv = function () {
+        const m = _rassSession.lastMetrics || {};
+        const rows = [
+            ['Metrik', 'Nilai'],
+            ['Waktu Ekspor', new Date().toISOString()],
+            ['Jumlah Scan CAT034', m.scan_count ?? 0],
+            ['Probability of Detection (Pd %)', m.pd_pct ?? 'N/A'],
+            ['Jitter Antena (ms)', m.jitter_ms ?? 'N/A'],
+            ['Missing Sector Events', m.missing_sector_events ?? 0],
+            ['Scan Gap Events', m.scan_gap_events ?? 0],
+            ['Validitas Mode-A (%)', m.mode_a_valid_pct ?? 'N/A'],
+            ['Validitas Mode-C (%)', m.mode_c_valid_pct ?? 'N/A'],
+            ['Rata-rata Coverage Aktual (NM)', m.avg_observed_range_nm ?? 0]
+        ];
+        const csv = rows.map(r => r.join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `audit_rass_radar_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+    };
+
+    function updateRassAuditPanel(m) {
+        _rassSession.lastMetrics = m;
+        const pdEl = document.getElementById('rassValPd');
+        const pdSubEl = document.getElementById('rassSubPd');
+        const missEl = document.getElementById('rassValMiss');
+        const missSubEl = document.getElementById('rassSubMiss');
+        const jitEl = document.getElementById('rassValJitter');
+        const jitSubEl = document.getElementById('rassSubJitter');
+        const modeEl = document.getElementById('rassValModeAC');
+        const modeSubEl = document.getElementById('rassSubModeAC');
+
+        if (pdEl) {
+            pdEl.textContent = m.pd_pct !== null && m.pd_pct !== undefined ? `${m.pd_pct}%` : '—';
+            pdEl.style.color = (m.pd_pct !== null && m.pd_pct < 90) ? '#ef4444' : ((m.pd_pct !== null && m.pd_pct < 97) ? '#ffcc00' : '#00ff88');
+        }
+        if (pdSubEl) pdSubEl.textContent = m.scan_count ? `Dari ${m.scan_count} putaran scan` : 'Menunggu sampel scan';
+
+        const totalMiss = m.total_miss_events || 0;
+        if (missEl) {
+            missEl.textContent = String(totalMiss);
+            missEl.style.color = totalMiss > 0 ? '#ef4444' : '#00ff88';
+        }
+        if (missSubEl) missSubEl.textContent = `${m.missing_sector_events || 0} Sector | ${m.scan_gap_events || 0} Scan Gap`;
+
+        if (jitEl) jitEl.textContent = (m.jitter_ms !== null && m.jitter_ms !== undefined) ? `${m.jitter_ms} ms` : '—';
+        if (jitSubEl) jitSubEl.textContent = `${m.scan_count || 0} putaran scan terukur`;
+
+        if (modeEl) modeEl.textContent = (m.mode_a_valid_pct !== null && m.mode_a_valid_pct !== undefined) ? `${m.mode_a_valid_pct}% / ${m.mode_c_valid_pct ?? '—'}%` : '—';
+        if (modeSubEl) modeSubEl.textContent = `${m.total_plots || 0} total plot CAT048`;
+
+        if (_rassSession.active && _rassSession.startTime) {
+            const elapsedMs = Date.now() - _rassSession.startTime;
+            const totalMs = _rassSession.durationMin * 60000;
+            const pct = Math.min(100, Math.round((elapsedMs / totalMs) * 100));
+            const bar = document.getElementById('rassProgressBar');
+            const statusEl = document.getElementById('rassSessionStatusText');
+            if (bar) bar.style.width = `${pct}%`;
+            const remSec = Math.max(0, Math.ceil((totalMs - elapsedMs) / 1000));
+            const remMin = Math.floor(remSec / 60);
+            const remS = remSec % 60;
+            if (statusEl) {
+                statusEl.textContent = pct >= 100
+                    ? `Sesi audit ${_rassSession.durationMin} menit selesai! Silakan tinjau hasil dan ekspor laporan.`
+                    : `Merekam sampel stream ASTERIX... Sisa waktu: ${remMin}m ${remS}s (${pct}%)`;
+            }
+            if (pct >= 100) {
+                window.stopRassAuditSession();
+            }
+        }
+
+        const missLogEl = document.getElementById('rassMissLogContainer');
+        if (missLogEl) {
+            const incidents = Array.isArray(m.incidents) ? m.incidents : [];
+            if (incidents.length === 0) {
+                missLogEl.innerHTML = `<div style="color: #00ff88; padding: 10px; text-align: center;"><i class="fas fa-check-circle"></i> Tidak ada miss data tercatat pada window aktif.</div>`;
+            } else {
+                missLogEl.innerHTML = incidents.map(inc => {
+                    const col = inc.severity === 'critical' ? '#ef4444' : '#ffaa00';
+                    const timeStr = inc.timestamp ? new Date(inc.timestamp).toLocaleTimeString('id-ID') : '';
+                    return `
+                        <div style="background: rgba(15,23,42,0.75); border-left: 3px solid ${col}; padding: 6px 10px; border-radius: 4px;">
+                            <div style="display:flex; justify-content:space-between; color:${col}; font-weight:700;">
+                                <span>${inc.type}</span>
+                                <span style="color:#64748b; font-weight:400;">${timeStr}</span>
+                            </div>
+                            <div style="color:#cbd5e1; margin-top:2px;">${inc.detail}</div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        const recEl = document.getElementById('rassRecommendationsContainer');
+        if (recEl) {
+            const recs = Array.isArray(m.recommendations) ? m.recommendations : [];
+            if (recs.length === 0) {
+                recEl.innerHTML = `<div style="color: #64748b; text-align: center; padding: 10px;">Menunggu hasil analisis...</div>`;
+            } else {
+                recEl.innerHTML = recs.map(r => {
+                    const col = r.severity === 'critical' ? '#ef4444' : (r.severity === 'warning' ? '#ffaa00' : '#00ff88');
+                    return `
+                        <div style="background: rgba(15,23,42,0.75); border-left: 3px solid ${col}; padding: 6px 10px; border-radius: 4px;">
+                            <div style="color:${col}; font-weight:700;">${r.title}</div>
+                            <div style="color:#cbd5e1; margin-top:2px;">${r.action}</div>
+                        </div>
+                    `;
+                }).join('');
+            }
         }
     }
 
