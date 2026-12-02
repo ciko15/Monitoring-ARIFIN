@@ -17,13 +17,17 @@ async function pollIoLogik(host, port = 502, slaveId = 1, devicesConfig = null, 
 
     try {
         await executeModbus({ host, port, type: 'tcp', slaveId, timeout: timeoutMs }, async (client) => {
-            // Membaca input secara dinamis (mencoba hingga 48 bit) agar tidak timeout jika alat hanya punya 32 DI
-            for (let i = 8; i <= 48; i += 8) {
+            // Baca langsung 48 bit dalam 1 request agar cepat & tahan saat jaringan baru pulih dari RTO;
+            // fallback ke 32 / 16 bit hanya jika perangkat menolak panjang 48 bit.
+            for (const count of [48, 32, 16, 8]) {
                 try {
-                    const res = await client.readDiscreteInputs(0, i);
-                    diData = res.data;
+                    const res = await client.readDiscreteInputs(0, count);
+                    if (res && Array.isArray(res.data) && res.data.length > 0) {
+                        diData = res.data;
+                        break;
+                    }
                 } catch (e) {
-                    break; // Stop jika mentok
+                    // Coba ukuran lebih kecil jika Illegal Data Address
                 }
             }
         });
