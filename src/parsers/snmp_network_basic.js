@@ -243,7 +243,20 @@ function createCliFallbackSession(host, community, options = {}) {
     const target = port && Number(port) !== 161 ? `${host}:${port}` : host;
 
     const parseCliVal = (raw) => {
-        const val = String(raw || '').trim().replace(/^"|"$/g, '');
+        let val = String(raw || '').trim();
+        // Strip type prefixes like "STRING: ", "INTEGER: ", "Gauge32: ", "Counter32: ", "Counter64: ", "OID: "
+        val = val.replace(/^(?:STRING|INTEGER|Gauge32|Counter32|Counter64|Unsigned32|Hex-STRING|OID):\s*/i, '').trim();
+        val = val.replace(/^"|"$/g, '');
+        // Handle Timeticks: "(1672410000) 193 days..." or "193:13:35:00.00"
+        const tickMatch = val.match(/^(?:Timeticks:\s*)?\((\d+)\)/i);
+        if (tickMatch) return Number(tickMatch[1]);
+        const hmsMatch = val.match(/^(\d+):(\d+):(\d+):(\d+)\.(\d+)$/);
+        if (hmsMatch) {
+            const [, d, h, m, s, cs] = hmsMatch.map(Number);
+            return (((d * 24 + h) * 60 + m) * 60 + s) * 100 + cs;
+        }
+        // Strip leading dot on OIDs so startsWith('1.3.6.1.4.1.6486.') matches
+        if (/^\.1\.3\.6\.1\./.test(val)) return val.slice(1);
         if (/^-?\d+$/.test(val)) return Number(val);
         return val;
     };
