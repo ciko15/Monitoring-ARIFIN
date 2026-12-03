@@ -1,6 +1,7 @@
 'use strict';
 
 const snmp = require('snmp-native');
+const { execFile } = require('child_process');
 const { readAlcatelTemperature, readTemperatureSensors } = require('./snmp_sensor_utils');
 
 const { computeSwitchAudit } = require('./switch_audit_engine');
@@ -236,8 +237,53 @@ async function readSwitchTemperature(session, sysObjectID) {
 
 const lastKnownSnmpData = new Map();
 
+function createCliFallbackSession(host, community, options = {}) {
+    const port = options.port || 161;
+    const ver = String(options.version || '2c').toLowerCase().replace(/^v/, '') === '1' ? '1' : '2c';
+    const target = port && Number(port) !== 161 ? `${host}:${port}` : host;
+
+    const parseCliVal = (raw) => {
+        const val = String(raw || '').trim().replace(/^"|"$/g, '');
+        if (/^-?\d+$/.test(val)) return Number(val);
+        return val;
+    };
+
+    return {
+        close() {},
+        get({ oid }, cb) {
+            const oidStr = Array.isArray(oid) ? oid.join('.') : String(oid);
+            execFile('snmpget', [`-v${ver}`, '-c', community, '-On', '-OQ', '-t', '3', '-r', '1', target, oidStr], { timeout: 6000 }, (err, stdout) => {
+                if (err || !stdout) return cb(err || new Error('Empty snmpget output'));
+                const idx = stdout.indexOf('=');
+                if (idx === -1) return cb(new Error('Invalid snmpget output'));
+                const val = parseCliVal(stdout.slice(idx + 1));
+                cb(null, [{ oid: oidStr.split('.').map(Number), value: val }]);
+            });
+        },
+        getSubtree({ oid }, cb) {
+            const oidStr = Array.isArray(oid) ? oid.join('.') : String(oid);
+            execFile('snmpwalk', [`-v${ver}`, '-c', community, '-On', '-OQ', '-t', '3', '-r', '1', target, oidStr], { timeout: 10000, maxBuffer: 2 * 1024 * 1024 }, (err, stdout) => {
+                if (err || !stdout) return cb(err || new Error('Empty snmpwalk output'), []);
+                const vbs = [];
+                for (const line of stdout.split('\n')) {
+                    const eqIdx = line.indexOf('=');
+                    if (eqIdx === -1) continue;
+                    const left = line.slice(0, eqIdx).trim().replace(/^\./, '');
+                    const right = line.slice(eqIdx + 1).trim();
+                    if (!left || /No Such/i.test(right)) continue;
+                    vbs.push({
+                        oid: left.split('.').map(n => parseInt(n, 10)),
+                        value: parseCliVal(right)
+                    });
+                }
+                cb(null, vbs);
+            });
+        }
+    };
+}
+
 async function pollSNMP(host, community = 'public', options = {}) {
-    const session = createSession(host, community, options);
+    let session = createSession(host, community, options);
     try {
         const isV1 = String(options.version || '2c').toLowerCase().replace(/^v/, '') === '1';
 
@@ -246,7 +292,29 @@ async function pollSNMP(host, community = 'public', options = {}) {
             OID.sysName, OID.sysDescr, OID.sysObjectID,
             OID.sysContact, OID.sysUpTime, OID.sysLocation, OID.ifNumber
         ];
-        const [sysName, sysDescr, sysObjectID, sysContact, sysUpTime, sysLocation, ifNumber] = await snmpGetAll(session, sysOids);
+        let [sysName, sysDescr, sysObjectID, sysContact, sysUpTime, sysLocation, ifNumber] = await snmpGetAll(session, sysOids);
+
+        // Fallback single-OID get & CLI snmpget/snmpwalk jika snmp-native ditolak/timeout oleh switch
+        if (sysName === null && sysDescr === null) {
+            const cliSession = createCliFallbackSession(host, community, options);
+            const [fbDescr, fbName] = await Promise.all([
+                snmpGet(cliSession, OID.sysDescr),
+                snmpGet(cliSession, OID.sysName)
+            ]);
+            if (fbDescr !== null || fbName !== null) {
+                try { session.close(); } catch (_) {}
+                session = cliSession;
+                sysDescr = fbDescr;
+                sysName = fbName;
+                [sysObjectID, sysContact, sysUpTime, sysLocation, ifNumber] = await Promise.all([
+                    snmpGet(session, OID.sysObjectID),
+                    snmpGet(session, OID.sysContact),
+                    snmpGet(session, OID.sysUpTime),
+                    snmpGet(session, OID.sysLocation),
+                    snmpGet(session, OID.ifNumber)
+                ]);
+            }
+        }
 
         if (sysName === null && sysDescr === null) {
             throw new Error('No SNMP response');
@@ -262,29 +330,29 @@ async function pollSNMP(host, community = 'public', options = {}) {
 
         // Batch A: Identitas & Status Interface (4 walks)
         const [ifDescrVbs, ifNameVbs, ifAdminVbs, ifOperVbs] = await Promise.all([
-            snmpWalkSafe(session, OID.ifDescr, 4000),
-            snmpWalkSafe(session, OID.ifName, 4000),
-            snmpWalkSafe(session, OID.ifAdminStatus, 3500),
-            snmpWalkSafe(session, OID.ifOperStatus, 3500)
+            snmpWalkSafe(session, OID.ifDescr, 6000),
+            snmpWalkSafe(session, OID.ifName, 6000),
+            snmpWalkSafe(session, OID.ifAdminStatus, 5500),
+            snmpWalkSafe(session, OID.ifOperStatus, 5500)
         ]);
 
         // Batch B: Trafik Octets & Speed (6 walks)
         const [ifInOctVbs, ifOutOctVbs, ifHCInOctVbs, ifHCOutOctVbs, ifHighSpeedVbs, ifSpeedVbs] = await Promise.all([
-            snmpWalkSafe(session, OID.ifInOctets, 3500),
-            snmpWalkSafe(session, OID.ifOutOctets, 3500),
-            isV1 ? Promise.resolve([]) : snmpWalkSafe(session, OID.ifHCInOctets, 3000),
-            isV1 ? Promise.resolve([]) : snmpWalkSafe(session, OID.ifHCOutOctets, 3000),
-            snmpWalkSafe(session, OID.ifHighSpeed, 3000),
-            snmpWalkSafe(session, OID.ifSpeed, 3000)
+            snmpWalkSafe(session, OID.ifInOctets, 5500),
+            snmpWalkSafe(session, OID.ifOutOctets, 5500),
+            isV1 ? Promise.resolve([]) : snmpWalkSafe(session, OID.ifHCInOctets, 5000),
+            isV1 ? Promise.resolve([]) : snmpWalkSafe(session, OID.ifHCOutOctets, 5000),
+            snmpWalkSafe(session, OID.ifHighSpeed, 5000),
+            snmpWalkSafe(session, OID.ifSpeed, 5000)
         ]);
 
         // Batch C: Discards, Errors, LastChange (5 walks)
         const [ifLastChangeVbs, ifInDiscVbs, ifInErrVbs, ifOutDiscVbs, ifOutErrVbs] = await Promise.all([
-            snmpWalkSafe(session, OID.ifLastChange, 3000),
-            snmpWalkSafe(session, OID.ifInDiscards, 3000),
-            snmpWalkSafe(session, OID.ifInErrors, 3000),
-            snmpWalkSafe(session, OID.ifOutDiscards, 3000),
-            snmpWalkSafe(session, OID.ifOutErrors, 3000)
+            snmpWalkSafe(session, OID.ifLastChange, 5000),
+            snmpWalkSafe(session, OID.ifInDiscards, 5000),
+            snmpWalkSafe(session, OID.ifInErrors, 5000),
+            snmpWalkSafe(session, OID.ifOutDiscards, 5000),
+            snmpWalkSafe(session, OID.ifOutErrors, 5000)
         ]);
 
         // Batch D: CPU, RAM Storage, Hardware Health (PSU, Fan, Stack)
@@ -300,14 +368,14 @@ async function pollSNMP(host, community = 'public', options = {}) {
             alcatelCpuVbs,
             alcatelMemVbs
         ] = await Promise.all([
-            snmpWalkSafe(session, OID.hrProcessorLoad, 3000),
-            snmpWalkSafe(session, OID.hrStorageType, 3000),
-            snmpWalkSafe(session, OID.hrStorageAlloc, 3000),
-            snmpWalkSafe(session, OID.hrStorageSize, 3000),
-            snmpWalkSafe(session, OID.hrStorageUsed, 3000),
-            isAlcatelSwitch ? snmpWalkSafe(session, OID.alcatelPSU, 3000) : Promise.resolve([]),
-            isAlcatelSwitch ? snmpWalkSafe(session, OID.alcatelFan, 3000) : Promise.resolve([]),
-            isAlcatelSwitch ? snmpWalkSafe(session, OID.alcatelStack, 3000) : Promise.resolve([]),
+            snmpWalkSafe(session, OID.hrProcessorLoad, 5000),
+            snmpWalkSafe(session, OID.hrStorageType, 5000),
+            snmpWalkSafe(session, OID.hrStorageAlloc, 5000),
+            snmpWalkSafe(session, OID.hrStorageSize, 5000),
+            snmpWalkSafe(session, OID.hrStorageUsed, 5000),
+            isAlcatelSwitch ? snmpWalkSafe(session, OID.alcatelPSU, 5000) : Promise.resolve([]),
+            isAlcatelSwitch ? snmpWalkSafe(session, OID.alcatelFan, 5000) : Promise.resolve([]),
+            isAlcatelSwitch ? snmpWalkSafe(session, OID.alcatelStack, 5000) : Promise.resolve([]),
             isAlcatelSwitch ? snmpWalkSafe(session, OID.alcatelCpu, 3000) : Promise.resolve([]),
             isAlcatelSwitch ? snmpWalkSafe(session, OID.alcatelMem, 3000) : Promise.resolve([])
         ]);
