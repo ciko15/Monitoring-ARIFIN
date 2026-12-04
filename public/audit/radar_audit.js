@@ -35,6 +35,8 @@
 
     // ── Katalog Stasiun Radar MSSR Indonesia (SAC / SIC) ───────────────────────────
     const RADAR_STATIONS_MAP = {
+        '50/12': { name: 'Denpasar', lat: -8.7482, lon: 115.1672 },
+        '50/012': { name: 'Denpasar', lat: -8.7482, lon: 115.1672 },
         '50/8': { name: 'Surabaya', lat: -7.3798, lon: 112.7874 },
         '50/008': { name: 'Surabaya', lat: -7.3798, lon: 112.7874 },
         '32/157': { name: 'Surabaya', lat: -7.3798, lon: 112.7874 },

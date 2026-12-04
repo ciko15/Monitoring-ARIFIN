@@ -19,6 +19,8 @@ const TIMEOUT_MS = 5000; // 5 detik tanpa data = disconnect
 // ── Katalog Stasiun Radar MSSR Indonesia (SAC / SIC & Koordinat Geografis) ────
 const RADAR_STATIONS = {
     // Papua & Sekitarnya (SAC 32)
+    '50/12':  { name: 'Denpasar',  lat: -8.7482,  lon: 115.1672 }, // MSSR Denpasar Ngurah Rai (SAC 50 / SIC 12)
+    '50/012': { name: 'Denpasar',  lat: -8.7482,  lon: 115.1672 },
     '50/8':   { name: 'Surabaya',  lat: -7.3798,  lon: 112.7874 }, // MSSR Surabaya Juanda (SAC 50 / SIC 8)
     '50/008': { name: 'Surabaya',  lat: -7.3798,  lon: 112.7874 },
     '32/153': { name: 'Timika',    lat: -4.5284,  lon: 136.8860 },
