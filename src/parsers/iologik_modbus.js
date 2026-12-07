@@ -1,6 +1,6 @@
 'use strict';
 
-const { executeModbus } = require("../utils/modbus_wrapper");
+const { executeModbus, withTimeout } = require("../utils/modbus_wrapper");
 
 /**
  * Moxa ioLogik 4000 Modbus/TCP Parser
@@ -18,16 +18,24 @@ async function pollIoLogik(host, port = 502, slaveId = 1, devicesConfig = null, 
     try {
         await executeModbus({ host, port, type: 'tcp', slaveId, timeout: timeoutMs }, async (client) => {
             // Baca langsung 48 bit dalam 1 request agar cepat & tahan saat jaringan baru pulih dari RTO;
-            // fallback ke 32 / 16 bit hanya jika perangkat menolak panjang 48 bit.
+            // fallback ke 32 / 16 bit hanya jika perangkat menolak panjang 48 bit (Illegal Data Address).
             for (const count of [48, 32, 16, 8]) {
                 try {
-                    const res = await client.readDiscreteInputs(0, count);
+                    const res = await withTimeout(
+                        client.readDiscreteInputs(0, count),
+                        timeoutMs,
+                        `readDiscreteInputs(${count})`
+                    );
                     if (res && Array.isArray(res.data) && res.data.length > 0) {
                         diData = res.data;
                         break;
                     }
                 } catch (e) {
-                    // Coba ukuran lebih kecil jika Illegal Data Address
+                    const msg = String(e && e.message ? e.message : e).toLowerCase();
+                    // Jika timeout / socket putus, langsung hentikan agar tidak menunggu 4x timeout
+                    if (msg.includes('timed out') || msg.includes('timeout') || msg.includes('closed') || msg.includes('econn')) {
+                        throw e;
+                    }
                 }
             }
         });
@@ -143,6 +151,7 @@ async function pollIoLogik(host, port = 502, slaveId = 1, devicesConfig = null, 
         return {
             success: true,
             data: data,
+            error: null,
             status: alarms.length > 0 ? 'Alarm' : (warnings.length > 0 ? 'Warning' : 'Normal'),
             alarms: alarms,
             warnings: warnings,
