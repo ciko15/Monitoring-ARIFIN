@@ -33,10 +33,30 @@ const BaseParser = require('./base');
 
 const PKT_C_SIZE = 80;
 
-// Protokol Mandiri Thales 421 (Hasil Sniffing)
-const TRIGGER_SEND = Buffer.from([0x0B, 0x00, 0xF9, 0x06]); // ACK / trigger kita kirim
+// Protokol Mandiri Thales 421 (Hasil Sniffing PCAP ADRACS — CRC-16/X.25)
+const TRIGGER_SEND = Buffer.from([0x0B, 0x00, 0xF9, 0x06]); // ACK / trigger legacy
 const HBEAT_RECV = Buffer.from([0x13, 0x00, 0xF8, 0x06]); // Heartbeat dari device
 const HBEAT_REPLY = Buffer.from([0x13, 0x00, 0xF9, 0x06]); // Balasan heartbeat kita ke device
+
+function crc16X25(buf) {
+    let crc = 0xFFFF;
+    for (let i = 0; i < buf.length; i++) {
+        crc ^= buf[i];
+        for (let j = 0; j < 8; j++) {
+            crc = (crc & 0x0001) ? ((crc >>> 1) ^ 0x8408) : (crc >>> 1);
+        }
+    }
+    return (~crc) & 0xFFFF;
+}
+
+function buildThalesFrame(bodyBytes) {
+    const body = Buffer.from(bodyBytes);
+    const crc = crc16X25(body);
+    const out = Buffer.alloc(body.length + 2);
+    body.copy(out, 0);
+    out.writeUInt16LE(crc, body.length);
+    return out;
+}
 
 function isPktCSync(buf, i) {
     // Thales 421 GP Telemetry frame: 11 8D [Flag] 01
@@ -502,11 +522,31 @@ class IlsGpThales421Parser extends BaseParser {
 
     getPollRequests() {
         const mode = this.getMode();
-        console.log(`[GP-DEBUG] getPollRequests called. Mode is: ${mode}`);
         if (mode === 'ACTIVE') {
-            console.log(`[GP-DEBUG] Sending POLL_TRIGGER 0B 00 F9 06 because ADRACS is offline`);
-            const TRIGGER_POLL = Buffer.from([0x0B, 0x00, 0xF9, 0x06]);
-            return [{ bytes: TRIGGER_POLL, label: 'POLL_TRIGGER' }];
+            this._pollSeq = ((this._pollSeq || 0x40) + 1) & 0xFF;
+            this._pollCycle = (this._pollCycle || 0) + 1;
+            const nextSeq = () => {
+                this._pollSeq = (this._pollSeq + 1) & 0xFF;
+                return this._pollSeq;
+            };
+
+            const reqs = [];
+            // Buka sesi ADRACS di awal atau tiap 10 siklus agar alat tetap merespon
+            if (this._pollCycle === 1 || this._pollCycle % 10 === 0) {
+                reqs.push({
+                    bytes: buildThalesFrame([0x08, 0x00, 0xE0, 0x06, 0xE8, 0x06, nextSeq(), 0x03, 0x00, 0x05, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20]),
+                    label: 'GP_SESSION_OPEN'
+                });
+            }
+
+            reqs.push(
+                { bytes: buildThalesFrame([0x05, 0x00, 0xE0, 0x06, 0xE9, 0x06, nextSeq(), 0x12, 0x01, 0x01, 0x40, 0x00, 0x00]), label: 'GP_POLL_STATUS' },
+                { bytes: buildThalesFrame([0x05, 0x00, 0xE0, 0x06, 0xE9, 0x06, nextSeq(), 0x12, 0x01, 0x0C, 0x00, 0x00, 0x00]), label: 'GP_EXEC_MON1' },
+                { bytes: buildThalesFrame([0x05, 0x00, 0xE0, 0x06, 0xE9, 0x06, nextSeq(), 0x12, 0x01, 0x0C, 0x10, 0x00, 0x00]), label: 'GP_EXEC_MON2' },
+                { bytes: buildThalesFrame([0x05, 0x00, 0xE0, 0x06, 0xE9, 0x06, nextSeq(), 0x12, 0x01, 0x1A, 0x20, 0x00, 0x00]), label: 'GP_PSU_TX1' },
+                { bytes: buildThalesFrame([0x05, 0x00, 0xE0, 0x06, 0xE9, 0x06, nextSeq(), 0x12, 0x01, 0x1A, 0x30, 0x00, 0x00]), label: 'GP_PSU_TX2' }
+            );
+            return reqs;
         }
         return [];
     }
