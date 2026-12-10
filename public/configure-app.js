@@ -578,6 +578,7 @@
 
             if (res.ok) {
                 closeConfigModal();
+                if (type === 'sup-category') await refreshSupCategoriesData();
                 loadConfigData(type, true);
                 if (window.showToast) window.showToast('Configuration saved successfully', 'success');
             } else {
@@ -601,6 +602,7 @@
             });
 
             if (res.ok) {
+                if (type === 'sup-category') await refreshSupCategoriesData();
                 loadConfigData(type, true);
                 if (window.showToast) window.showToast('Item deleted', 'success');
             } else {
@@ -651,14 +653,103 @@
     };
 
     // --- Helpers ---
+    let supCategoriesFetchPromise = null;
+
+    function escapeOptionValue(value) {
+        return String(value == null ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+    }
+
+    // Sup-category data may live in app.js scope (let) or on window; fetch as last resort.
+    function getSupCategoriesData(forceRefresh = false) {
+        if (!forceRefresh && Array.isArray(window.supCategoriesData) && window.supCategoriesData.length > 0) {
+            return Promise.resolve(window.supCategoriesData);
+        }
+        // app.js declares supCategoriesData with `let` (visible across classic scripts, not on window)
+        if (!forceRefresh && typeof supCategoriesData !== 'undefined' && Array.isArray(supCategoriesData) && supCategoriesData.length > 0) {
+            window.supCategoriesData = supCategoriesData;
+            return Promise.resolve(supCategoriesData);
+        }
+        if (!supCategoriesFetchPromise) {
+            const headers = typeof window.getAuthHeaders === 'function' ? window.getAuthHeaders() : {};
+            supCategoriesFetchPromise = fetch('/api/config/sup-categories', { headers })
+                .then(res => res.json())
+                .then(data => {
+                    const list = Array.isArray(data) ? data : [];
+                    window.supCategoriesData = list;
+                    return list;
+                })
+                .catch(err => {
+                    console.error('[Configure] Failed to load sup-categories:', err);
+                    return [];
+                })
+                .finally(() => {
+                    supCategoriesFetchPromise = null;
+                });
+        }
+        return supCategoriesFetchPromise;
+    }
+
+    // Reload the shared sup-category list (e.g. after the Sup Category tab is edited)
+    // so the Limitation modal immediately sees newly added/removed sub-categories.
+    async function refreshSupCategoriesData() {
+        window.supCategoriesData = null;
+        supCategoriesFetchPromise = null;
+        try {
+            return await getSupCategoriesData(true);
+        } catch (err) {
+            console.error('[Configure] Failed to refresh sup-categories:', err);
+            return [];
+        }
+    }
+
+    function populateModalSubCategoryOptions(select, groups, category, selected) {
+        const group = (groups || []).find(c =>
+            String(c.category || '').toLowerCase() === String(category || '').toLowerCase()
+        );
+        const options = group && Array.isArray(group.sub_categories) ? group.sub_categories : [];
+        // Only keep a value that was explicitly requested (edit mode). While switching
+        // Category, the previous value belongs to the old category and must be dropped.
+        const preferred = selected !== null && selected !== undefined && selected !== '' ? selected : null;
+
+        select.innerHTML = options
+            .map(o => `<option value="${escapeOptionValue(o)}">${o}</option>`)
+            .join('');
+
+        if (preferred && options.includes(preferred)) {
+            select.value = preferred;
+        } else if (preferred) {
+            // Editing an item whose saved value is not present in the master list yet.
+            const opt = new Option(preferred, preferred, true, true);
+            select.appendChild(opt);
+            select.value = preferred;
+        } else if (options.length > 0) {
+            // Category changed: automatically pick the first valid sub-category.
+            select.value = options[0];
+        } else {
+            select.innerHTML = '<option value="">Belum ada sub-kategori</option>';
+        }
+    }
+
     window.updateModalSubCategories = function(category, selected = null) {
         const select = document.getElementById('configModalSubCategory');
         if (!select) return;
 
-        const group = (window.supCategoriesData || []).find(c => c.category === category);
-        const options = group ? group.sub_categories : [];
+        const groups = window.supCategoriesData;
+        if (Array.isArray(groups) && groups.length > 0) {
+            populateModalSubCategoryOptions(select, groups, category, selected);
+            return;
+        }
 
-        select.innerHTML = options.map(o => `<option value="${o}" ${o === selected ? 'selected' : ''}>${o}</option>`).join('');
+        const pendingValue = selected !== null && selected !== undefined && selected !== '' ? selected : null;
+        getSupCategoriesData().then(list => {
+            const liveSelect = document.getElementById('configModalSubCategory');
+            if (!liveSelect) return;
+            populateModalSubCategoryOptions(liveSelect, list, category, pendingValue);
+        });
     };
 
     function updateLimitationFilterOptions() {

@@ -1165,6 +1165,8 @@ async function loadSupCategories() {
     console.error('Error loading sup categories:', err);
     supCategoriesData = [];
   }
+  // Expose to other scripts (configure-app.js reads window.supCategoriesData)
+  window.supCategoriesData = supCategoriesData;
 }
 
 window.handleCategoryChange = async function (category) {
@@ -1366,6 +1368,7 @@ async function loadEquipment() {
       const cached = localStorage.getItem('equipment_app_cache');
       if (cached) {
         equipmentData = JSON.parse(cached);
+        window.equipmentData = equipmentData;
         applyEquipmentFilters();
       }
     } catch (e) {
@@ -1377,6 +1380,7 @@ async function loadEquipment() {
     const res = await fetch(`${API_URL}/equipment?isActive=all`, { headers: getAuthHeaders() });
     const result = await res.json();
     equipmentData = result.data || result;
+    window.equipmentData = equipmentData;
     localStorage.setItem('equipment_app_cache', JSON.stringify(equipmentData));
     applyEquipmentFilters();
     updateLogEquipmentFilterOptions();
@@ -2443,8 +2447,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   loadAirports();
   loadEquipmentMarkers();
 
+  // Sup-category is a public read-only config; always load it so the
+  // Configuration > Limitation modal can populate the Sub-Category dropdown.
+  await loadSupCategories();
+
   if (authToken) {
-    await loadSupCategories();
     await loadAuthentications();
     loadEquipment();
   }
