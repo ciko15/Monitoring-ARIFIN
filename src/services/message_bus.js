@@ -40,11 +40,25 @@ const HARD_THROTTLE_INTERVAL_MS = 5 * 1000; // 5 seconds (Hard limit)
 
 async function publishEquipmentTelemetry(datalog, equipment = {}, options = {}) {
     const cacheKey = `${datalog.equipmentId || ''}-${datalog.source || ''}`;
-    const payloadHash = JSON.stringify(datalog.data || {}) + '|' + (datalog.status || '');
+    const sourceStatus = datalog.source_status || datalog.status || 'Normal';
+    // Status alat gabungan dari SEMUA data source (contoh: 1 Normal + 1 Disconnect => Warning)
+    const equipmentStatus = datalog.equipment_status
+        || (typeof db.computeEquipmentStatusFromLastData === 'function'
+            ? db.computeEquipmentStatusFromLastData(equipment.lastData, null)
+            : null)
+        || equipment.status
+        || datalog.status
+        || 'Normal';
+
+    const payloadHash = JSON.stringify(datalog.data || {}) + '|' + (datalog.status || '') + '|' + equipmentStatus;
     const now = Date.now();
     const lastSent = telemetryThrottleCache.get(cacheKey);
+    // Transisi status (source maupun alat) harus segera sampai ke Pusat, jangan ditahan throttle.
+    const isStatusTransition = !!lastSent && (
+        lastSent.sourceStatus !== sourceStatus || lastSent.equipmentStatus !== equipmentStatus
+    );
 
-    if (lastSent && !options.bypassThrottle) {
+    if (lastSent && !options.bypassThrottle && !isStatusTransition) {
         const timeSinceLastSent = now - lastSent.time;
         // Hard throttle: Never publish more often than every 5 seconds, even if data changes
         if (timeSinceLastSent < HARD_THROTTLE_INTERVAL_MS) {
@@ -64,8 +78,13 @@ async function publishEquipmentTelemetry(datalog, equipment = {}, options = {}) 
             return Promise.resolve(null);
         }
     }
-    
-    telemetryThrottleCache.set(cacheKey, { hash: payloadHash, time: now });
+
+    telemetryThrottleCache.set(cacheKey, {
+        hash: payloadHash,
+        time: now,
+        sourceStatus,
+        equipmentStatus
+    });
     const airportCode = await getAirportCode();
     
     const parsingId = datalog.source_parsing_id || datalog.parsing_id || (datalog.data && datalog.data._parsing_id) || '';
@@ -94,6 +113,8 @@ async function publishEquipmentTelemetry(datalog, equipment = {}, options = {}) 
         parsing_id: parsingId,
         connection_type: datalog.connection_type,
         status: datalog.status,
+        source_status: sourceStatus,
+        equipment_status: equipmentStatus,
         logged_at: datalog.logged_at,
         data: finalData
     };

@@ -835,29 +835,9 @@ async function getAllEquipment(filters = {}) {
       item.UTC_Time = item.lastUpdate ? new Date(item.lastUpdate).toISOString() : null;
 
       // Real-time Status Aggregation (Refined logic for issue requirements)
-      const sourceStatuses = Object.values(finalMergedData).map((src) => String(src._status).toLowerCase());
-      if (sourceStatuses.length > 0) {
-        if (sourceStatuses.some(s => s === 'alert' || s === 'alarm' || s === 'fail' || s === 'critical')) {
-          item.status = 'Alert';
-        } else if (sourceStatuses.some(s => s === 'warning')) {
-          item.status = 'Warning';
-        } else {
-          const allOfflineOrDisconnect = sourceStatuses.every(s => s === 'offline' || s === 'disconnect');
-          if (allOfflineOrDisconnect) {
-            if (sourceStatuses.some(s => s === 'offline')) {
-              item.status = 'Offline';
-            } else {
-              item.status = 'Disconnect';
-            }
-          } else {
-            const hasOfflineOrDisconnect = sourceStatuses.some(s => s === 'offline' || s === 'disconnect');
-            if (hasOfflineOrDisconnect) {
-              item.status = 'Warning';
-            } else {
-              item.status = 'Normal';
-            }
-          }
-        }
+      const aggregatedStatus = computeEquipmentStatusFromLastData(finalMergedData, null);
+      if (aggregatedStatus) {
+        item.status = aggregatedStatus;
       }
     }
   }
@@ -867,6 +847,43 @@ async function getAllEquipment(filters = {}) {
     total: filtered.length,
     pagination: { page, limit, total: filtered.length, totalPages: Math.ceil(filtered.length / limit) }
   };
+}
+
+/**
+ * Agregasi status alat dari status seluruh data source-nya.
+ * Aturan (sama dengan dashboard):
+ * - ada Alarm/Alert/Critical/Fail -> Alert
+ * - ada Warning -> Warning
+ * - semua Offline/Disconnect -> Offline (jika ada Offline) atau Disconnect
+ * - campuran Normal + Disconnect/Offline -> Warning
+ * - selain itu -> Normal
+ */
+function aggregateSourceStatuses(statuses) {
+  const sourceStatuses = (statuses || [])
+    .map(s => String(s === undefined || s === null ? '' : s).toLowerCase())
+    .filter(Boolean);
+
+  if (sourceStatuses.length === 0) return null;
+  if (sourceStatuses.some(s => s === 'alert' || s === 'alarm' || s === 'fail' || s === 'critical')) return 'Alert';
+  if (sourceStatuses.some(s => s === 'warning')) return 'Warning';
+
+  const allOfflineOrDisconnect = sourceStatuses.every(s => s === 'offline' || s === 'disconnect');
+  if (allOfflineOrDisconnect) {
+    return sourceStatuses.some(s => s === 'offline') ? 'Offline' : 'Disconnect';
+  }
+  if (sourceStatuses.some(s => s === 'offline' || s === 'disconnect')) return 'Warning';
+  return 'Normal';
+}
+
+/**
+ * Hitung status alat dari `lastData` (peta source -> { _status, ... }).
+ * Dipakai juga saat publish telemetry agar Pusat menerima status alat gabungan.
+ */
+function computeEquipmentStatusFromLastData(lastData, fallback = null) {
+  const statuses = Object.values(lastData || {})
+    .map(src => (src && typeof src === 'object' ? src._status : null))
+    .filter(Boolean);
+  return aggregateSourceStatuses(statuses) || fallback;
 }
 
 /**
@@ -1685,6 +1702,8 @@ module.exports = {
   updateEquipment,
   updateEquipmentStatus,
   deleteEquipment,
+  aggregateSourceStatuses,
+  computeEquipmentStatusFromLastData,
 
   // Parsing Config
   getAllParsingConfigs,

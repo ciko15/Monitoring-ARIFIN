@@ -366,6 +366,44 @@ class EquipmentService {
 
             // EMS Publish Throttle (Dinamis dari Pengaturan Profile / Setting Web, default 30 detik)
             // EMS hanya butuh snapshot data terakhir yang sudah matang
+            const buildEmsDatalog = () => ({
+                equipmentId,
+                equipment_name: equipName,
+                status: finalStatus,
+                source_status: status, // Status spesifik dari source ini
+                data: { ...cache.mergedData, ...(parsingId ? { _parsing_id: parsingId } : {}) },
+                source: sourceName,
+                source_id: sourceId,
+                source_name: parsedData.source_name || sourceName,
+                source_parsing_id: parsingId,
+                parsing_id: parsingId,
+                connection_type: connectionType,
+                airport_name: airport ? airport.name : 'Unknown',
+                airport_city: airport ? airport.city : 'Unknown',
+                logged_at: new Date().toISOString()
+            });
+
+            const publishToEms = (bypassThrottle = false) => {
+                const emsDatalog = buildEmsDatalog();
+                this._publishAsync('equipment.telemetry.received', async () => {
+                    // Ambil ulang equipment agar agregasi status alat (equipment_status)
+                    // menghitung kondisi terbaru SEMUA data source, bukan snapshot lama.
+                    const freshEquipment = (await this.db.getEquipmentById(equipmentId)) || equipment;
+                    return publishEquipmentTelemetry(emsDatalog, freshEquipment, { bypassThrottle });
+                });
+            };
+
+            // Transisi status (misal Normal -> Disconnect) dikirim SEKARANG juga,
+            // supaya Pusat langsung bisa menaikkan status alat menjadi Warning/Disconnect.
+            if (cache.lastEmsStatus && cache.lastEmsStatus !== finalStatus) {
+                if (cache.emsTimer) {
+                    clearTimeout(cache.emsTimer);
+                    cache.emsTimer = null;
+                }
+                publishToEms(true);
+            }
+            cache.lastEmsStatus = finalStatus;
+
             if (!cache.emsTimer) {
                 let intervalSec = 30;
                 try {
@@ -378,25 +416,9 @@ class EquipmentService {
                 const envIntervalMs = parseInt(process.env.EMS_TELEMETRY_INTERVAL_MS || '', 10);
                 const emsInterval = !isNaN(envIntervalMs) && envIntervalMs > 0 ? envIntervalMs : (intervalSec * 1000);
 
-                cache.emsTimer = setTimeout(async () => {
+                cache.emsTimer = setTimeout(() => {
                     cache.emsTimer = null;
-                    const emsDatalog = {
-                        equipmentId,
-                        equipment_name: equipName,
-                        status: finalStatus,
-                        source_status: status, // Status spesifik dari source ini
-                        data: { ...cache.mergedData, ...(parsingId ? { _parsing_id: parsingId } : {}) },
-                        source: sourceName,
-                        source_id: sourceId,
-                        source_name: parsedData.source_name || sourceName,
-                        source_parsing_id: parsingId,
-                        parsing_id: parsingId,
-                        connection_type: connectionType,
-                        airport_name: airport ? airport.name : 'Unknown',
-                        airport_city: airport ? airport.city : 'Unknown',
-                        logged_at: new Date().toISOString()
-                    };
-                    this._publishAsync('equipment.telemetry.received', () => publishEquipmentTelemetry(emsDatalog, equipment));
+                    publishToEms(false);
                 }, emsInterval);
             }
 

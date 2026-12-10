@@ -133,6 +133,8 @@ class CommandConsumer {
                     equipmentId: body.equipment_id || body.equipmentId,
                     equipment_name: body.equipment_name || 'Unknown',
                     status: body.status,
+                    source_status: body.source_status || body.status,
+                    equipment_status: body.equipment_status || null,
                     data: body.data || body.telemetry || {},
                     source: body.source || 'RabbitMQ',
                     connection_type: body.connection_type || 'Unknown',
