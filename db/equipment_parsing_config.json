@@ -267,5 +267,13 @@
         "category": "Navigation",
         "files": "/src/parsers/dme_mophien_tdme.js",
         "createdAt": "2026-10-18T15:45:00.000Z"
+    },
+    {
+        "id": "smartlink_modbus",
+        "name": "SmartLink Acti9 OFSD24 (Modbus TCP)",
+        "description": "Parser Modbus TCP FC03 (UID 255, reg 14200+) untuk Schneider Acti9 SmartLink OFSD24 monitoring status MCB/breaker.",
+        "category": "Support",
+        "files": "/src/parsers/smartlink_modbus.js",
+        "createdAt": "2026-12-12T14:25:00.000Z"
     }
 ]

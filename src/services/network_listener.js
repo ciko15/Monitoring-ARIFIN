@@ -1980,6 +1980,70 @@ class NetworkListenerService {
     }
 
     // ─────────────────────────────────────────────────────────────────────────
+    // Schneider Electric Acti9 SmartLink OFSD24 (Modbus TCP)
+    // ─────────────────────────────────────────────────────────────────────────
+    startSmartLinkListener(source) {
+        const { id, ip_address, tcp_port, name, poll_interval, extra_config } = source;
+        const pollSec = parseInt(poll_interval) || 15;
+        const port = parseInt(tcp_port) || 502;
+
+        let slaveId = 255;
+        let channels = null;
+        let warnOnOpen = false;
+        if (extra_config) {
+            try {
+                const config = typeof extra_config === 'string' ? JSON.parse(extra_config) : extra_config;
+                if (config.modbus_slave_id !== undefined) slaveId = parseInt(config.modbus_slave_id, 10);
+                if (Array.isArray(config.channels) && config.channels.length > 0) channels = config.channels;
+                if (config.warn_on_open === true || config.warn_on_open === 'true') warnOnOpen = true;
+            } catch (e) {
+                console.warn(`[SmartLink] Invalid extra_config for ${name}`);
+            }
+        }
+
+        const { pollSmartLink } = require('../parsers/smartlink_modbus');
+
+        this.activeListeners.add(id);
+        console.log(`[SmartLink] Listener started: ${name} (${ip_address}:${port}, UID: ${slaveId}, Poll: ${pollSec}s)`);
+
+        let isPolling = false;
+        const doPoll = async () => {
+            if (isPolling) return;
+            isPolling = true;
+            try {
+                const result = await pollSmartLink(ip_address, port, slaveId, { channels, warnOnOpen });
+                await this._handleLogOutput(
+                    source,
+                    {
+                        data: result.data,
+                        alarms: result.alarms,
+                        warnings: result.warnings,
+                        _triggered: result.triggeredParams,
+                        source: name,
+                        _ip: ip_address
+                    },
+                    'smartlink_modbus',
+                    result.status || 'Disconnect'
+                );
+            } catch (err) {
+                console.error(`[SmartLink] Poll error ${name}:`, err.message);
+                throw err;
+            } finally {
+                isPolling = false;
+            }
+        };
+
+        if (!this._smartlinkTimers) this._smartlinkTimers = new Map();
+        this._startCircuitBreakerPolling({
+            id,
+            name,
+            pollSec,
+            timersMap: this._smartlinkTimers,
+            doPoll
+        });
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
     // Moxa ioLogik 4000 (Modbus TCP)
     // ─────────────────────────────────────────────────────────────────────────
     startIologikModbusListener(source) {
@@ -2690,6 +2754,12 @@ class NetworkListenerService {
         // PM5350 Modbus Monitor
         if (moduleName === 'pm5350_modbus') {
             this.startPm5350Listener(source);
+            return;
+        }
+
+        // Schneider Acti9 SmartLink OFSD24 Modbus TCP
+        if (moduleName === 'smartlink_modbus') {
+            this.startSmartLinkListener(source);
             return;
         }
 
