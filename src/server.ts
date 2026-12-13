@@ -42,11 +42,13 @@ process.on('uncaughtException', (err: any) => {
 
 process.on('SIGINT', () => {
     console.warn('⚠️ [SYSTEM] Received SIGINT. Graceful shutdown...');
+    try { require('./services/activity_listener').stop(); } catch (_) { }
     process.exit(0);
 });
 
 process.on('SIGTERM', () => {
     console.warn('⚠️ [SYSTEM] Received SIGTERM. Graceful shutdown...');
+    try { require('./services/activity_listener').stop(); } catch (_) { }
     process.exit(0);
 });
 
@@ -2136,6 +2138,30 @@ const app = new Elysia()
                     });
                 });
             }, { beforeHandle: authorize(['superadmin', 'admin', 'user_pusat']) })
+            .get('/events', async ({ query }) => {
+                const activityStore = require('./services/activity_store');
+                const activityListener = require('./services/activity_listener');
+                const q = query as any;
+                const result = await activityStore.query({
+                    limit: q.limit,
+                    offset: q.offset,
+                    type: q.type,
+                    severity: q.severity,
+                    source_ip: q.source_ip,
+                    since: q.since,
+                    q: q.q
+                });
+                return { success: true, ...result, listener: activityListener.getStatus() };
+            }, { beforeHandle: authorize(['superadmin', 'admin', 'user_pusat']) })
+            .delete('/events', async () => {
+                const activityStore = require('./services/activity_store');
+                await activityStore.clearEvents();
+                return { success: true, message: 'Activity log dibersihkan' };
+            }, { beforeHandle: authorize(['superadmin', 'admin']) })
+            .get('/events/status', async () => {
+                const activityListener = require('./services/activity_listener');
+                return { success: true, ...activityListener.getStatus() };
+            }, { beforeHandle: authorize(['superadmin', 'admin', 'user_pusat']) })
     )
 
     // --- UTILS ROUTES ---
@@ -2411,6 +2437,16 @@ async function startServices() {
                 networkListener.initialize();
             } catch (e) {
                 console.error('[SYSTEM] networkListener init error:', e);
+            }
+        }
+
+        // 6b. Start Activity Listener (SNMP Trap + Syslog)
+        if (SHOULD_START_WEB) {
+            try {
+                const activityListener = require('./services/activity_listener');
+                activityListener.start().catch((e: any) => console.error('[Activity] start error:', e.message));
+            } catch (e) {
+                console.error('[SYSTEM] activity listener init error:', e);
             }
         }
 

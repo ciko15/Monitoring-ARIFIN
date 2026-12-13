@@ -87,6 +87,17 @@ Sistem menggunakan **Hashed Passwords** (keamanan tinggi) dan **Session-based To
 
 ---
 
+## 🧾 Activity Log (SNMP Trap & Syslog)
+
+- Listener menerima **SNMP trap (UDP)** dan **syslog (UDP)** dari switch.
+- Aktifkan/nonaktifkan via `ACTIVITY_LISTENER_ENABLED`; atur port dengan `SNMP_TRAP_PORT` (default `162`) dan `SYSLOG_PORT` (default `514`).
+- Port `<1024` membutuhkan root / capability `NET_BIND_SERVICE`. Jika aplikasi berjalan sebagai user biasa, gunakan port `>1024` dan arahkan switch ke port tersebut.
+- Konfigurasi di switch (contoh, sesuaikan vendor): `snmp-server host <IP_SERVER> traps version 2c <community>` dan `logging host <IP_SERVER>`.
+- Event disimpan maksimal **5000 terakhir** di `db/switch_activity_log.json` (di-ignore git) dan dapat dilihat di **Switch Audit → Activity Log**.
+- Event identik dalam 15 detik digabung (counter) untuk mencegah banjir trap.
+
+---
+
 ## 📋 SOP Penggunaan per Menu
 
 ### 1. Monitoring Dashboard (Peta & List)

@@ -43,6 +43,8 @@ pm2_*.txt
 db/*.db
 # Konfigurasi OID Switch Audit (per-site, diedit lewat aplikasi)
 db/switch_audit_oids.json
+# Activity Log (SNMP trap & syslog) — runtime, tidak perlu masuk repo
+db/switch_activity_log.json
 # File backup editor
 *.bak
 *.bak-*

@@ -187,6 +187,9 @@
                     <button class="switch-tab-btn" id="switchTabBtnFindings" onclick="window.switchAuditSetTab('findings')">
                         <i class="fas fa-clipboard-list"></i> Anomali & Rekomendasi (<span id="switchFindingsCountBadge">0</span>)
                     </button>
+                    <button class="switch-tab-btn" id="switchTabBtnActivity" onclick="window.switchAuditSetTab('activity')">
+                        <i class="fas fa-wave-square"></i> Activity Log (<span id="switchActivityCountBadge">0</span>)
+                    </button>
                 </div>
 
                 <div style="display: flex; align-items: center; gap: 8px;">
@@ -1011,10 +1014,172 @@
         `;
     }
 
+    function renderActivityTab() {
+        return `
+            <div id="switchAuditActivityBlock">
+                <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                        <select id="switchActivityTypeFilter" class="filter-select" onchange="window.switchAuditLoadEvents()"
+                            style="background:#080e1a;border:1px solid rgba(0,212,255,0.25);border-radius:6px;padding:5px 10px;color:#00d4ff;font-size:12px;font-weight:600;">
+                            <option value="all">Semua Tipe</option>
+                            <option value="trap">SNMP Trap</option>
+                            <option value="syslog">Syslog</option>
+                        </select>
+                        <select id="switchActivitySeverityFilter" class="filter-select" onchange="window.switchAuditLoadEvents()"
+                            style="background:#080e1a;border:1px solid rgba(0,212,255,0.25);border-radius:6px;padding:5px 10px;color:#00d4ff;font-size:12px;font-weight:600;">
+                            <option value="all">Semua Severity</option>
+                            <option value="critical">Critical</option>
+                            <option value="warning">Warning</option>
+                            <option value="info">Info</option>
+                            <option value="debug">Debug</option>
+                        </select>
+                        <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#94a3b8;cursor:pointer;">
+                            <input type="checkbox" id="switchActivityAllSources" onchange="window.switchAuditLoadEvents()">
+                            Semua sumber
+                        </label>
+                        <button class="btn btn-secondary btn-sm" onclick="window.switchAuditLoadEvents()">
+                            <i class="fas fa-rotate"></i> Refresh
+                        </button>
+                    </div>
+                    <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                        <span id="switchActivityListenerStatus" style="font-size: 11px; color: #94a3b8;"></span>
+                        <button class="btn btn-danger btn-sm" onclick="window.switchAuditClearEvents()">
+                            <i class="fas fa-trash"></i> Bersihkan
+                        </button>
+                    </div>
+                </div>
+                <div id="switchAuditEventList" style="max-height: 520px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 6px;" class="custom-audit-scrollbar">
+                    <div style="text-align: center; padding: 30px; color: #94a3b8;">
+                        <i class="fas fa-spinner fa-spin" style="margin-right: 6px;"></i> Memuat activity log...
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderActivityEvent(event) {
+        const styles = {
+            critical: { color: '#f87171', bg: 'rgba(239,68,68,0.15)', border: 'rgba(239,68,68,0.35)', icon: 'fa-circle-exclamation' },
+            warning: { color: '#eab308', bg: 'rgba(234,179,8,0.15)', border: 'rgba(234,179,8,0.35)', icon: 'fa-triangle-exclamation' },
+            info: { color: '#38bdf8', bg: 'rgba(56,189,248,0.12)', border: 'rgba(56,189,248,0.3)', icon: 'fa-circle-info' },
+            debug: { color: '#94a3b8', bg: 'rgba(148,163,184,0.12)', border: 'rgba(148,163,184,0.3)', icon: 'fa-bug' }
+        };
+        const sev = styles[event.severity] || styles.info;
+        const time = event.last_seen ? new Date(event.last_seen).toLocaleString('id-ID') : '—';
+        const source = event.source_name || event.equipment_name || event.source_ip || '—';
+        const typeLabel = event.type === 'trap' ? 'SNMP TRAP' : 'SYSLOG';
+        const details = event.details
+            ? `<details style="margin-top: 6px;">
+                    <summary style="cursor: pointer; font-size: 11px; color: #64748b;">Detail</summary>
+                    <pre style="margin: 6px 0 0; max-height: 160px; overflow: auto; font-size: 10.5px; color: #94a3b8; white-space: pre-wrap; word-break: break-word;">${escapeHtml(JSON.stringify(event.details, null, 2))}</pre>
+               </details>`
+            : '';
+
+        return `
+            <div style="background: #040812; border: 1px solid #1e293b; border-left: 4px solid ${sev.color}; border-radius: 8px; padding: 10px 12px;">
+                <div style="display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+                    <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                        <span style="font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 4px; background: ${sev.bg}; color: ${sev.color}; border: 1px solid ${sev.border};">
+                            <i class="fas ${sev.icon}"></i> ${escapeHtml(String(event.severity || 'info').toUpperCase())}
+                        </span>
+                        <span style="font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: rgba(0,212,255,0.1); color: #00d4ff; border: 1px solid rgba(0,212,255,0.25);">${typeLabel}</span>
+                        <span style="font-size: 11px; color: #94a3b8;">${escapeHtml(event.category || '')}</span>
+                    </div>
+                    <div style="font-size: 11px; color: #64748b;">
+                        ${escapeHtml(time)}${Number(event.count) > 1 ? ` · ×${Number(event.count)}` : ''}
+                    </div>
+                </div>
+                <div style="font-size: 13px; color: #e2e8f0; margin-top: 6px; word-break: break-word;">${escapeHtml(event.message || '')}</div>
+                <div style="font-size: 11px; color: #64748b; margin-top: 4px;">
+                    <i class="fas fa-location-dot" style="margin-right: 4px;"></i>${escapeHtml(source)}${event.source_ip ? ` · ${escapeHtml(event.source_ip)}` : ''}
+                </div>
+                ${details}
+            </div>
+        `;
+    }
+
+    let _activityLoading = false;
+    let _lastActivityLoad = 0;
+
+    window.switchAuditLoadEvents = async function (silent) {
+        const listEl = document.getElementById('switchAuditEventList');
+        if (!listEl || _activityLoading) return;
+
+        const now = Date.now();
+        if (silent && now - _lastActivityLoad < 8000) return;
+        _lastActivityLoad = now;
+        _activityLoading = true;
+
+        try {
+            const found = findSwitchSourceAndData(_activeSwitchSourceId) || {};
+            const sourceIp = found.src && found.src.ip_address ? found.src.ip_address : '';
+            const type = document.getElementById('switchActivityTypeFilter')?.value || 'all';
+            const severity = document.getElementById('switchActivitySeverityFilter')?.value || 'all';
+            const allSources = document.getElementById('switchActivityAllSources')?.checked;
+
+            const params = new URLSearchParams({ limit: '300', type, severity });
+            if (sourceIp && !allSources) params.set('source_ip', sourceIp);
+
+            const res = await fetch(`/api/switch-audit/events?${params.toString()}`, {
+                headers: typeof window.getAuthHeaders === 'function' ? window.getAuthHeaders() : {}
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) throw new Error(json.error || `HTTP ${res.status}`);
+
+            const events = Array.isArray(json.events) ? json.events : [];
+            listEl.innerHTML = events.length > 0
+                ? events.map(renderActivityEvent).join('')
+                : `<div style="text-align: center; padding: 34px; color: #94a3b8;">
+                        <i class="fas fa-inbox fa-2x" style="color: #334155; display: block; margin-bottom: 10px;"></i>
+                        Belum ada activity log untuk switch ini.<br>
+                        <span style="font-size: 11px;">Pastikan switch mengirim SNMP trap ke UDP trap dan/atau syslog ke UDP syslog pada server ini.</span>
+                   </div>`;
+
+            const badge = document.getElementById('switchActivityCountBadge');
+            if (badge) badge.textContent = json.total ?? events.length;
+
+            const statusEl = document.getElementById('switchActivityListenerStatus');
+            if (statusEl && json.listener) {
+                const trap = json.listener.trap || {};
+                const syslog = json.listener.syslog || {};
+                const error = trap.error || syslog.error;
+                statusEl.innerHTML = `Trap UDP ${trap.port ?? '—'} (${escapeHtml(trap.status || '—')}) · Syslog UDP ${syslog.port ?? '—'} (${escapeHtml(syslog.status || '—')})` +
+                    (error ? ` · <span style="color:#f87171;">${escapeHtml(error)}</span>` : '');
+            }
+        } catch (err) {
+            listEl.innerHTML = `<div style="text-align: center; padding: 30px; color: #f87171;">
+                <i class="fas fa-triangle-exclamation" style="margin-right: 6px;"></i>
+                Gagal memuat activity log: ${escapeHtml(err.message)}
+            </div>`;
+        } finally {
+            _activityLoading = false;
+        }
+    };
+
+    window.switchAuditClearEvents = async function () {
+        if (!confirm('Hapus semua activity log? Tindakan ini tidak dapat dibatalkan.')) return;
+        try {
+            const res = await fetch('/api/switch-audit/events', {
+                method: 'DELETE',
+                headers: typeof window.getAuthHeaders === 'function' ? window.getAuthHeaders() : {}
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) throw new Error(json.error || `HTTP ${res.status}`);
+            _lastActivityLoad = 0;
+            window.switchAuditLoadEvents();
+        } catch (err) {
+            alert(`Gagal menghapus activity log: ${err.message}`);
+        }
+    };
+
     /**
      * Render seluruh isi halaman audit switch
      */
     function renderSwitchAuditContent(auditData, liveData) {
+        if (_activeTab === 'activity') {
+            return renderActivityTab();
+        }
+
         const portList = getPortsList(auditData, liveData);
         let selectedPort = null;
         if (portList.length > 0) {
@@ -1290,6 +1455,15 @@
         const body = document.getElementById('switchAuditBody');
         if (!body) return;
 
+        // Tab Activity Log tidak perlu merender ulang seluruh body setiap polling.
+        if (_activeTab === 'activity') {
+            if (!document.getElementById('switchAuditEventList')) {
+                body.innerHTML = renderSwitchAuditContent(auditData, data);
+            }
+            window.switchAuditLoadEvents(true);
+            return;
+        }
+
         if (!auditData) {
             body.innerHTML = `
                 <div style="text-align: center; padding: 50px; color: #94a3b8;">
@@ -1407,10 +1581,16 @@
         if (tab === 'overview') document.getElementById('switchTabBtnOverview')?.classList.add('active');
         if (tab === 'ports') document.getElementById('switchTabBtnPorts')?.classList.add('active');
         if (tab === 'findings') document.getElementById('switchTabBtnFindings')?.classList.add('active');
+        if (tab === 'activity') document.getElementById('switchTabBtnActivity')?.classList.add('active');
 
-        if (_lastAuditData) {
+        if (_lastAuditData || tab === 'activity') {
             const body = document.getElementById('switchAuditBody');
             if (body) body.innerHTML = renderSwitchAuditContent(_lastAuditData, _lastLiveData);
+        }
+
+        if (tab === 'activity') {
+            _lastActivityLoad = 0;
+            window.switchAuditLoadEvents();
         }
     };
 
