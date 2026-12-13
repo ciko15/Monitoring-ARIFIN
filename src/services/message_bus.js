@@ -457,6 +457,55 @@ async function publishBatchEquipmentSync(syncData = {}) {
     );
 }
 
+async function publishActivityEvent(event = {}, options = {}) {
+    // Dapat dinonaktifkan per site bila pusat belum siap menerima event activity.
+    const publishEnabled = String(process.env.ACTIVITY_PUBLISH_ENABLED || 'true').toLowerCase();
+    if (publishEnabled === 'false' || publishEnabled === '0') return null;
+    if (String(process.env.EMS_ENABLED || 'true').toLowerCase() === 'false') return null;
+
+    const occurredAt = event.last_seen || event.timestamp || new Date().toISOString();
+    const airportCode = await getAirportCode();
+    const equipmentCategory = event.equipment_category || 'Support';
+
+    const payload = {
+        activity_id: event.id || null,
+        equipment_id: event.equipment_id || null,
+        equipment_name: event.equipment_name || null,
+        category: equipmentCategory,
+        airport_code: airportCode,
+        source_id: event.source_id || null,
+        source_name: event.source_name || null,
+        source_ip: event.source_ip || null,
+        type: event.type || 'syslog',
+        severity: event.severity || 'info',
+        activity_category: event.category || null,
+        message: event.message || '',
+        count: Number(event.count) || 1,
+        first_seen: event.first_seen || occurredAt,
+        occurred_at: occurredAt,
+        details: event.details || null
+    };
+
+    return publishCategorizedEvent(
+        equipmentCategory,
+        'equipment.activity.received',
+        payload,
+        {
+            producerService: options.producerService || await getBranchServiceName(),
+            producerSiteId: options.producerSiteId || await getLocalSiteId(),
+            targetService: options.targetService || await getCentralServiceName(),
+            targetSiteId: options.targetSiteId || 'PUSAT',
+            occurredAt,
+            correlationId: options.correlationId,
+            eventType: 'activity',
+            domain: 'equipment',
+            equipmentId: event.equipment_id || null,
+            equipmentName: event.equipment_name || null,
+            sourceName: event.source_name || event.source_ip || null
+        }
+    );
+}
+
 module.exports = {
     getLocalSiteId,
     publishEquipmentTelemetry,
@@ -471,6 +520,7 @@ module.exports = {
     publishEquipmentConfigurationChanged,
     publishDataSourceConfigurationChanged,
     publishBatchEquipmentSync,
+    publishActivityEvent,
     buildEquipmentSnapshot,
     buildConfigurationSnapshot
 };

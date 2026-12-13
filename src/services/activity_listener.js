@@ -254,7 +254,9 @@ class ActivityListener {
                 map.set(String(src.ip_address), {
                     source_id: src.id,
                     source_name: src.name || null,
-                    equipment_name: equipment ? equipment.name : null
+                    equipment_id: equipment ? equipment.id : null,
+                    equipment_name: equipment ? equipment.name : null,
+                    equipment_category: equipment ? (equipment.category || null) : null
                 });
             }
             this.sourceMap = map;
@@ -269,10 +271,17 @@ class ActivityListener {
         if (source) {
             event.source_id = source.source_id;
             event.source_name = source.source_name;
+            event.equipment_id = source.equipment_id;
             event.equipment_name = source.equipment_name;
+            event.equipment_category = source.equipment_category;
         }
         try {
-            await activityStore.addEvent(event);
+            const saved = await activityStore.addEvent(event);
+            // Kirim ke Pusat hanya untuk event baru; duplikat sudah digabung (count++).
+            if (saved && Number(saved.count) === 1) {
+                const messageBus = require('./message_bus');
+                messageBus.publishActivityEvent(saved).catch(() => { });
+            }
         } catch (err) {
             console.error('[Activity] Gagal menyimpan event:', err.message);
         }

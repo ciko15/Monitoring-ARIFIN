@@ -40,6 +40,7 @@ Implementasi tahap awal yang sudah disiapkan di kode:
 - `configuration.threshold.failed`
 - `equipment.snapshot.requested`
 - `equipment.snapshot.responded`
+- `equipment.activity.received`
 
 ## Queue Mapping
 
@@ -47,11 +48,67 @@ Implementasi tahap awal yang sudah disiapkan di kode:
 | --- | --- | --- |
 | `EVENT` | `equipment.telemetry.received` | `Q.COM` / `Q.NAV` / `Q.SUR` / `Q.DAT` / `Q.SUP` |
 | `EVENT` | `equipment.status.changed` | `Q.COM` / `Q.NAV` / `Q.SUR` / `Q.DAT` / `Q.SUP` |
+| `EVENT` | `equipment.activity.received` | `Q.COM` / `Q.NAV` / `Q.SUR` / `Q.DAT` / `Q.SUP` |
 | `EVENT` | `configuration.threshold.applied` | `EVT.CONFIG.RESULT` |
 | `EVENT` | `configuration.threshold.failed` | `EVT.CONFIG.RESULT` |
 | `COMMAND` | `configuration.threshold.apply` | `CMD.CONFIG.<SITE_ID>` |
 | `REQUEST` | `equipment.snapshot.requested` | `REQ.EQUIPMENT.<SITE_ID>` |
 | `RESPONSE` | `equipment.snapshot.responded` | `RSP.EQUIPMENT` |
+
+## Activity Log (SNMP Trap & Syslog)
+
+Event activity **baru** (bukan duplikat) dikirim dari cabang dengan message name
+`equipment.activity.received` ke queue kategori alat.
+
+Contoh payload:
+
+```json
+{
+  "activity_id": "evt-123",
+  "equipment_id": 1001,
+  "equipment_name": "Switch ATS LT 2",
+  "category": "Support",
+  "airport_code": "WAJJ",
+  "source_id": 1779000010053,
+  "source_name": "Switch ATS LT 2",
+  "source_ip": "172.20.0.53",
+  "type": "trap",
+  "severity": "warning",
+  "activity_category": "linkDown",
+  "message": "Link DOWN (ifIndex 5)",
+  "count": 1,
+  "first_seen": "2026-12-14T02:00:00.000Z",
+  "occurred_at": "2026-12-14T02:00:00.000Z",
+  "details": {
+    "trap_oid": "1.3.6.1.6.3.1.1.5.3",
+    "if_index": "5"
+  }
+}
+```
+
+Catatan:
+
+- Event identik dalam 15 detik digabung di cabang (`count++`) dan **tidak dikirim ulang**.
+- `ACTIVITY_PUBLISH_ENABLED=false` menonaktifkan publish activity ke pusat.
+- Pusat disarankan menyimpan event ini dan menampilkan filter `type`, `severity`, dan `source_ip`.
+
+## Data Switch Audit yang Sudah Dikirim
+
+Data audit switch sudah ikut pada:
+
+- `equipment.telemetry.received` → `data.audit_switch` dan `data.extra_metrics`
+- `equipment.snapshot.responded` → `snapshot.sources[].latest_data.audit_switch`
+
+Field utama:
+
+- `health_score`, `total_interfaces`, `active_interfaces`, `down_interfaces`
+- `total_in_bps`, `total_out_bps`
+- `interfaces[]`: `inBps`/`outBps`, `inErrors`/`outErrors`,
+  counter tambahan seperti `inUcastPkts_pps`, `crcErrors_delta`, dan `speedMbps`
+- `findings[]`
+- `extra_metrics.interface_oids` dan `extra_metrics.custom`
+
+Pusat cukup menambahkan komponen UI yang membaca objek tersebut.
 
 ## Header Minimal
 

@@ -25,6 +25,7 @@ process.env.SWITCH_ACTIVITY_LOG_PATH = STORE;
 process.env.SNMP_TRAP_PORT = String(TRAP_PORT);
 process.env.SYSLOG_PORT = String(SYSLOG_PORT);
 process.env.ACTIVITY_LISTENER_ENABLED = 'true';
+process.env.ACTIVITY_PUBLISH_ENABLED = 'false';
 
 const listener = require('./src/services/activity_listener');
 const store = require('./src/services/activity_store');

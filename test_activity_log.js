@@ -12,6 +12,7 @@ const path = require('path');
 const TEMP_STORE = path.join(os.tmpdir(), `opencode-activity-${process.pid}.json`);
 process.env.SWITCH_ACTIVITY_LOG_PATH = TEMP_STORE;
 process.env.ACTIVITY_LISTENER_ENABLED = 'false';
+process.env.ACTIVITY_PUBLISH_ENABLED = 'false';
 
 const { parseSyslog, buildTrapEvent } = require('./src/services/activity_listener');
 const activityStore = require('./src/services/activity_store');

@@ -137,7 +137,9 @@ async function addEvent(event) {
         source_ip: event.source_ip || null,
         source_id: event.source_id || null,
         source_name: event.source_name || null,
+        equipment_id: event.equipment_id || null,
         equipment_name: event.equipment_name || null,
+        equipment_category: event.equipment_category || null,
         details: summarizeDetails(event.details)
     };
 

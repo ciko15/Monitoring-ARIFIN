@@ -95,6 +95,7 @@ Sistem menggunakan **Hashed Passwords** (keamanan tinggi) dan **Session-based To
 - Konfigurasi di switch (contoh, sesuaikan vendor): `snmp-server host <IP_SERVER> traps version 2c <community>` dan `logging host <IP_SERVER>`.
 - Event disimpan maksimal **5000 terakhir** di `db/switch_activity_log.json` (di-ignore git) dan dapat dilihat di **Switch Audit → Activity Log**.
 - Event identik dalam 15 detik digabung (counter) untuk mencegah banjir trap.
+- Event **baru** juga dipublikasikan ke pusat sebagai `equipment.activity.received`; nonaktifkan dengan `ACTIVITY_PUBLISH_ENABLED=false`.
 
 ---
 
