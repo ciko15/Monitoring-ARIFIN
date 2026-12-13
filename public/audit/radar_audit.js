@@ -262,8 +262,8 @@
         const currentR = Number(tgt.range_nm) || 0;
         const currentAz = Number(tgt.azimuth_deg) || 0;
 
-        // 1. Jika sensor mengirimkan heading/track eksplisit valid (> 0 dan != 0)
-        if (tgt.heading !== undefined && tgt.heading !== null && tgt.heading !== '' && !isNaN(Number(tgt.heading)) && Number(tgt.heading) > 0) {
+        // 1. Heading/track eksplisit. 0° adalah Utara yang sah, bukan "tidak ada heading".
+        if (tgt.heading !== undefined && tgt.heading !== null && tgt.heading !== '' && Number.isFinite(Number(tgt.heading))) {
             return Number(tgt.heading);
         }
 
@@ -299,18 +299,12 @@
             }
         }
 
-        // 3. Fallback jika data baru / belum ada delta pergerakan:
-        // Gunakan hash deterministik untuk membagi 50:50 incoming & outgoing
-        let hash = 0;
-        for (let i = 0; i < tgtId.length; i++) {
-            hash = ((hash << 5) - hash) + tgtId.charCodeAt(i);
-            hash |= 0;
-        }
-        const isDefaultInbound = Math.abs(hash) % 2 === 0;
-        // Inbound: moncong mengarah ke pusat radar (currentAz + 180)
-        // Outbound: moncong mengarah menjauhi pusat radar (currentAz)
-        const fallbackHdg = isDefaultInbound ? (currentAz + 180) % 360 : currentAz;
-        tgt.heading = Math.round(fallbackHdg);
+        // 3. Fallback jika data baru / belum ada delta pergerakan.
+        // Jangan menebak arah dari hash atau radial radar karena bisa membuat
+        // ikon tiba-tiba menghadap selatan. Pakai Utara sebagai default sampai
+        // track pergerakan tersedia.
+        const fallbackHdg = 0;
+        tgt.heading = fallbackHdg;
         return tgt.heading;
     }
 

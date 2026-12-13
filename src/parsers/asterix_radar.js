@@ -462,18 +462,25 @@ function decodeCat048(data, radarLat, radarLon) {
 
             const target = {
                 id: '',
+                icao: null,
                 callsign: '',
                 sac: null,
                 sic: null,
                 range_nm: null,
                 azimuth_deg: null,
+                x_nm: null,
+                y_nm: null,
                 lat: null,
                 lon: null,
                 alt: null,
                 fl: null,
                 squawk: '—',
-                speed: 0,
-                heading: 0,
+                speed: null,
+                ground_speed_kt: null,
+                heading: null,
+                track_angle: null,
+                track_number: null,
+                time_of_day: null,
                 last_seen: Date.now()
             };
 
@@ -486,7 +493,11 @@ function decodeCat048(data, radarLat, radarLon) {
                     target.sic = data[offset + 1];
                     offset += 2;
                 } else if (item === 2) {
-                    // I048/140 Time of Day (3 bytes)
+                    // I048/140 Time of Day (3 bytes, LSB = 1/128 s)
+                    if (offset + 3 <= maxLen) {
+                        const todRaw = (data[offset] << 16) | (data[offset + 1] << 8) | data[offset + 2];
+                        target.time_of_day = Number((todRaw / 128).toFixed(3));
+                    }
                     offset += 3;
                 } else if (item === 3) {
                     // I048/020 Target Report Descriptor (variable)
@@ -539,8 +550,9 @@ function decodeCat048(data, radarLat, radarLon) {
                 } else if (item === 8) {
                     // I048/220 Aircraft Address (3 bytes Mode S)
                     if (offset + 3 <= maxLen) {
-                        target.id = ((data[offset] << 16) | (data[offset + 1] << 8) | data[offset + 2])
+                        target.icao = ((data[offset] << 16) | (data[offset + 1] << 8) | data[offset + 2])
                             .toString(16).toUpperCase().padStart(6, '0');
+                        target.id = target.icao;
                         offset += 3;
                     }
                 } else if (item === 9) {
@@ -550,8 +562,50 @@ function decodeCat048(data, radarLat, radarLon) {
                         if (target.callsign) target.id = target.callsign;
                         offset += 6;
                     }
+                } else if (item === 10) {
+                    // I048/250 Mode S MB Data (REP 1 byte + REP * 8 bytes)
+                    if (offset < maxLen) {
+                        const rep = data[offset++];
+                        offset += rep * 8;
+                    }
+                } else if (item === 11) {
+                    // I048/161 Track Number (2 bytes)
+                    if (offset + 2 <= maxLen) {
+                        target.track_number = (data[offset] << 8) | data[offset + 1];
+                        offset += 2;
+                    }
+                } else if (item === 12) {
+                    // I048/042 Calculated Position in Cartesian Coordinates
+                    // X/Y: signed 16-bit, LSB = 1/128 NM
+                    if (offset + 4 <= maxLen) {
+                        const xRaw = data.readInt16BE(offset);
+                        const yRaw = data.readInt16BE(offset + 2);
+                        target.x_nm = Number((xRaw / 128).toFixed(3));
+                        target.y_nm = Number((yRaw / 128).toFixed(3));
+                        offset += 4;
+                    }
+                } else if (item === 13) {
+                    // I048/200 Calculated Track Velocity in Polar Coordinates
+                    // Ground speed: 16-bit, LSB = 2^-14 NM/s (~0.2197 kt)
+                    // Track angle : 16-bit, LSB = 360 / 2^16 deg
+                    if (offset + 4 <= maxLen) {
+                        const gsRaw = data.readUInt16BE(offset);
+                        const hdgRaw = data.readUInt16BE(offset + 2);
+                        target.ground_speed_kt = Number((gsRaw * (3600 / 16384)).toFixed(1));
+                        target.speed = target.ground_speed_kt;
+                        target.track_angle = Number((hdgRaw * (360 / 65536)).toFixed(1));
+                        target.heading = target.track_angle;
+                        offset += 4;
+                    }
+                } else if (item === 14) {
+                    // I048/170 Track Status (variable)
+                    let ext = true;
+                    while (ext && offset < maxLen) {
+                        ext = (data[offset++] & 0x01) !== 0;
+                    }
                 } else {
-                    // Skip unknown variable or fixed length item jika ada
+                    // Item setelah ini tidak diperlukan untuk target display,
+                    // tetapi I048/200 sudah diparse di item 13.
                     break;
                 }
             }
@@ -697,6 +751,17 @@ class AsterixRadarParser extends BaseParser {
                         if (!ext.callsign && t.callsign) {
                             ext.callsign = t.callsign;
                             ext.id = t.callsign;
+                        }
+                        if (!ext.icao && t.icao) ext.icao = t.icao;
+                        if (!ext.track_number && t.track_number) ext.track_number = t.track_number;
+                        if (t.heading !== null && t.heading !== undefined) {
+                            ext.heading = t.heading;
+                            ext.track_angle = t.track_angle;
+                            ext.speed = t.speed;
+                            ext.ground_speed_kt = t.ground_speed_kt;
+                        }
+                        if (t.time_of_day !== null && t.time_of_day !== undefined) {
+                            ext.time_of_day = t.time_of_day;
                         }
                         ext.last_seen = now;
                         // Simpan kembali
