@@ -27,7 +27,9 @@ function deepMerge(target, ...sources) {
     if (isObject(target) && isObject(source)) {
         for (const key in source) {
             if (isObject(source[key])) {
-                if (!target[key]) Object.assign(target, { [key]: {} });
+                // Jika target sebelumnya berupa nilai skalar (mis. "—" setelah status
+                // Disconnect), ganti dengan objek baru agar data nested bisa pulih.
+                if (!isObject(target[key])) Object.assign(target, { [key]: {} });
                 deepMerge(target[key], source[key]);
             } else {
                 Object.assign(target, { [key]: source[key] });
@@ -35,6 +37,24 @@ function deepMerge(target, ...sources) {
         }
     }
     return deepMerge(target, ...sources);
+}
+
+/**
+ * Ubah nilai telemetri menjadi "—" saat perangkat disconnect TANPA merusak
+ * struktur objek nested (mis. `audit_switch`). Jika objek nested ikut dijadikan
+ * string, deepMerge tidak bisa memulihkannya saat perangkat kembali online.
+ */
+function dashifyTelemetry(obj) {
+    if (!isObject(obj)) return obj;
+    for (const key of Object.keys(obj)) {
+        if (key === 'connectivity' || key === 'source_name' || key.startsWith('_')) continue;
+        if (isObject(obj[key])) {
+            dashifyTelemetry(obj[key]);
+        } else {
+            obj[key] = '—';
+        }
+    }
+    return obj;
 }
 
 const globalTelemetryCache = new Map();
@@ -323,11 +343,9 @@ class EquipmentService {
             const parsingId = parsedData.parsing_id || parsedData.source_parsing_id || '';
             const isPersistentStreamOrMeter = parsingId.includes('ils_') || parsingId.includes('pm5560') || parsingId.includes('diris') || parsingId.includes('dse7320');
             if (isDead && !isPersistentStreamOrMeter) {
-                for (const key of Object.keys(cache.mergedData)) {
-                    if (key !== 'connectivity' && key !== 'source_name' && !key.startsWith('_')) {
-                        cache.mergedData[key] = '—';
-                    }
-                }
+                // Dashify rekursif: struktur objek nested tetap utuh sehingga bisa
+                // dipulihkan oleh deepMerge saat perangkat kembali online.
+                dashifyTelemetry(cache.mergedData);
                 cache.mergedData.connectivity = 'Disconnected';
                 if (cache.mergedData.status_label) {
                     cache.mergedData.status_label = finalStatus || 'Disconnect';
@@ -557,3 +575,6 @@ class EquipmentService {
 }
 
 module.exports = EquipmentService;
+// Diekspor untuk pengujian unit (tanpa efek samping runtime).
+module.exports.deepMerge = deepMerge;
+module.exports.dashifyTelemetry = dashifyTelemetry;

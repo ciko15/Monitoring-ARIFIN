@@ -1020,10 +1020,18 @@
         const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
         const filename = `audit_switch_${name}_${timestamp}.csv`;
 
+        const rawHealth = auditData.health_score;
+        // health_score dari parser berupa string ('Normal'/'Peringatan'/'Kritis'),
+        // sedangkan beberapa sumber mengirim objek { score, level }.
+        const healthLevel = typeof rawHealth === 'string' ? rawHealth : (rawHealth?.level || 'Normal');
+        const healthScore = (rawHealth && typeof rawHealth === 'object' && rawHealth.score !== undefined)
+            ? rawHealth.score
+            : (healthLevel === 'Kritis' ? 45 : (healthLevel === 'Peringatan' ? 75 : 100));
+
         let csvContent = `AUDIT REPORT SWITCH REALTIME\n`;
         csvContent += `Nama Perangkat,${switchName || 'Switch'}\n`;
         csvContent += `Tanggal Cetak,${new Date().toLocaleString('id-ID')}\n`;
-        csvContent += `Health Score,${auditData.health_score?.score || 100} / 100 (${auditData.health_score?.level || 'Normal'})\n`;
+        csvContent += `Health Score,${healthScore} / 100 (${healthLevel})\n`;
         csvContent += `Suhu Switch,${auditData.temperature_c || '—'} C\n`;
         csvContent += `CPU Load,${auditData.cpu_usage || '—'}\n`;
         csvContent += `RAM Usage,${auditData.ram_usage || '—'}\n\n`;
