@@ -293,18 +293,18 @@
       "message": "CLR Power High"
     },
     {
-      "parameter": "RF_OUT",
+      "parameter": "NF_RF",
       "operator": "lt",
       "value": 70,
       "severity": "alarm",
-      "message": "RF Output Low"
+      "message": "Nearfield RF Level Low"
     },
     {
-      "parameter": "RF_OUT",
+      "parameter": "NF_RF",
       "operator": "gt",
       "value": 125,
       "severity": "alarm",
-      "message": "RF Output High"
+      "message": "Nearfield RF Level High"
     },
     {
       "parameter": "CARRIER_PWR",
@@ -349,18 +349,18 @@
       "message": "CLR SDM High"
     },
     {
-      "parameter": "MON_POWER",
+      "parameter": "NF_SDM",
       "operator": "lt",
       "value": 65,
       "severity": "alarm",
-      "message": "Monitor Power Low"
+      "message": "Nearfield SDM Low"
     },
     {
-      "parameter": "MON_POWER",
+      "parameter": "NF_SDM",
       "operator": "gt",
       "value": 90,
       "severity": "alarm",
-      "message": "Monitor Power High"
+      "message": "Nearfield SDM High"
     },
     {
       "parameter": "DDM_COURSE",
@@ -405,268 +405,268 @@
       "message": "CLR DDM High"
     },
     {
-      "parameter": "DDM_MON",
+      "parameter": "NF_DDM",
       "operator": "lt",
       "value": -4,
       "severity": "alarm",
-      "message": "DDM Monitor Low"
+      "message": "Nearfield DDM Low"
     },
     {
-      "parameter": "DDM_MON",
+      "parameter": "NF_DDM",
       "operator": "gt",
       "value": 4,
       "severity": "alarm",
-      "message": "DDM Monitor High"
+      "message": "Nearfield DDM High"
     }
   ],
   "ils_llz_thales421": [
     {
-      "parameter": "M1_CRS_RF",
+      "parameter": "exec_mon1_rf",
       "operator": "lt",
       "value": 85,
       "severity": "alarm",
       "message": "CRS RF Level Low"
     },
     {
-      "parameter": "M2_CRS_RF",
+      "parameter": "exec_mon2_rf",
       "operator": "lt",
       "value": 85,
       "severity": "alarm",
       "message": "CRS RF Level Low"
     },
     {
-      "parameter": "M1_CRS_RF",
+      "parameter": "exec_mon1_rf",
       "operator": "gt",
       "value": 115,
       "severity": "alarm",
       "message": "CRS RF Level High"
     },
     {
-      "parameter": "M2_CRS_RF",
+      "parameter": "exec_mon2_rf",
       "operator": "gt",
       "value": 115,
       "severity": "alarm",
       "message": "CRS RF Level High"
     },
     {
-      "parameter": "M1_WIDTH_RF",
+      "parameter": "exec_mon1_width_rf",
       "operator": "lt",
       "value": 85,
       "severity": "alarm",
       "message": "Width RF Level Low"
     },
     {
-      "parameter": "M2_WIDTH_RF",
+      "parameter": "exec_mon2_width_rf",
       "operator": "lt",
       "value": 85,
       "severity": "alarm",
       "message": "Width RF Level Low"
     },
     {
-      "parameter": "M1_WIDTH_RF",
+      "parameter": "exec_mon1_width_rf",
       "operator": "gt",
       "value": 115,
       "severity": "alarm",
       "message": "Width RF Level High"
     },
     {
-      "parameter": "M2_WIDTH_RF",
+      "parameter": "exec_mon2_width_rf",
       "operator": "gt",
       "value": 115,
       "severity": "alarm",
       "message": "Width RF Level High"
     },
     {
-      "parameter": "M1_CLR_RF",
+      "parameter": "exec_mon1_clr_rf",
       "operator": "lt",
       "value": 85,
       "severity": "alarm",
       "message": "CLR RF Level Low"
     },
     {
-      "parameter": "M2_CLR_RF",
+      "parameter": "exec_mon2_clr_rf",
       "operator": "lt",
       "value": 85,
       "severity": "alarm",
       "message": "CLR RF Level Low"
     },
     {
-      "parameter": "M1_CLR_RF",
+      "parameter": "exec_mon1_clr_rf",
       "operator": "gt",
       "value": 115,
       "severity": "alarm",
       "message": "CLR RF Level High"
     },
     {
-      "parameter": "M2_CLR_RF",
+      "parameter": "exec_mon2_clr_rf",
       "operator": "gt",
       "value": 115,
       "severity": "alarm",
       "message": "CLR RF Level High"
     },
     {
-      "parameter": "M1_NF_RF",
+      "parameter": "exec_mon1_nf_rf",
       "operator": "lt",
       "value": 70,
       "severity": "alarm",
       "message": "NF RF Level Low"
     },
     {
-      "parameter": "M2_NF_RF",
+      "parameter": "exec_mon2_nf_rf",
       "operator": "lt",
       "value": 70,
       "severity": "alarm",
       "message": "NF RF Level Low"
     },
     {
-      "parameter": "M1_NF_RF",
+      "parameter": "exec_mon1_nf_rf",
       "operator": "gt",
       "value": 125,
       "severity": "alarm",
       "message": "NF RF Level High"
     },
     {
-      "parameter": "M2_NF_RF",
+      "parameter": "exec_mon2_nf_rf",
       "operator": "gt",
       "value": 125,
       "severity": "alarm",
       "message": "NF RF Level High"
     },
     {
-      "parameter": "M1_CRS_SDM",
+      "parameter": "exec_mon1_sdm",
       "operator": "lt",
       "value": 35,
       "severity": "alarm",
       "message": "CRS SDM Low"
     },
     {
-      "parameter": "M2_CRS_SDM",
+      "parameter": "exec_mon2_sdm",
       "operator": "lt",
       "value": 35,
       "severity": "alarm",
       "message": "CRS SDM Low"
     },
     {
-      "parameter": "M1_CRS_SDM",
+      "parameter": "exec_mon1_sdm",
       "operator": "gt",
       "value": 45,
       "severity": "alarm",
       "message": "CRS SDM High"
     },
     {
-      "parameter": "M2_CRS_SDM",
+      "parameter": "exec_mon2_sdm",
       "operator": "gt",
       "value": 45,
       "severity": "alarm",
       "message": "CRS SDM High"
     },
     {
-      "parameter": "M1_WIDTH_SDM",
+      "parameter": "exec_mon1_width_sdm",
       "operator": "lt",
       "value": 35,
       "severity": "alarm",
       "message": "Width SDM Low"
     },
     {
-      "parameter": "M2_WIDTH_SDM",
+      "parameter": "exec_mon2_width_sdm",
       "operator": "lt",
       "value": 35,
       "severity": "alarm",
       "message": "Width SDM Low"
     },
     {
-      "parameter": "M1_WIDTH_SDM",
+      "parameter": "exec_mon1_width_sdm",
       "operator": "gt",
       "value": 45,
       "severity": "alarm",
       "message": "Width SDM High"
     },
     {
-      "parameter": "M2_WIDTH_SDM",
+      "parameter": "exec_mon2_width_sdm",
       "operator": "gt",
       "value": 45,
       "severity": "alarm",
       "message": "Width SDM High"
     },
     {
-      "parameter": "M1_CLR_SDM",
+      "parameter": "exec_mon1_clr_sdm",
       "operator": "lt",
       "value": 35,
       "severity": "alarm",
       "message": "CLR SDM Low"
     },
     {
-      "parameter": "M2_CLR_SDM",
+      "parameter": "exec_mon2_clr_sdm",
       "operator": "lt",
       "value": 35,
       "severity": "alarm",
       "message": "CLR SDM Low"
     },
     {
-      "parameter": "M1_CLR_SDM",
+      "parameter": "exec_mon1_clr_sdm",
       "operator": "gt",
       "value": 45,
       "severity": "alarm",
       "message": "CLR SDM High"
     },
     {
-      "parameter": "M2_CLR_SDM",
+      "parameter": "exec_mon2_clr_sdm",
       "operator": "gt",
       "value": 45,
       "severity": "alarm",
       "message": "CLR SDM High"
     },
     {
-      "parameter": "M1_NF_SDM",
+      "parameter": "exec_mon1_nf_sdm",
       "operator": "lt",
       "value": 35,
       "severity": "alarm",
       "message": "NF SDM Low"
     },
     {
-      "parameter": "M2_NF_SDM",
+      "parameter": "exec_mon2_nf_sdm",
       "operator": "lt",
       "value": 35,
       "severity": "alarm",
       "message": "NF SDM Low"
     },
     {
-      "parameter": "M1_NF_SDM",
+      "parameter": "exec_mon1_nf_sdm",
       "operator": "gt",
       "value": 45,
       "severity": "alarm",
       "message": "NF SDM High"
     },
     {
-      "parameter": "M2_NF_SDM",
+      "parameter": "exec_mon2_nf_sdm",
       "operator": "gt",
       "value": 45,
       "severity": "alarm",
       "message": "NF SDM High"
     },
     {
-      "parameter": "M1_IDENT_AM",
+      "parameter": "exec_mon1_ident",
       "operator": "lt",
       "value": 5,
       "severity": "alarm",
       "message": "Ident AM Low"
     },
     {
-      "parameter": "M2_IDENT_AM",
+      "parameter": "exec_mon2_ident",
       "operator": "lt",
       "value": 5,
       "severity": "alarm",
       "message": "Ident AM Low"
     },
     {
-      "parameter": "M1_IDENT_AM",
+      "parameter": "exec_mon1_ident",
       "operator": "gt",
       "value": 20,
       "severity": "alarm",
       "message": "Ident AM High"
     },
     {
-      "parameter": "M2_IDENT_AM",
+      "parameter": "exec_mon2_ident",
       "operator": "gt",
       "value": 20,
       "severity": "alarm",

@@ -112,6 +112,22 @@ const STBY_OFFSETS = {
 
 const DDM_X100 = new Set(['DDM_COURSE', 'DDM_CLR', 'CLR_DDM', 'CSB1_DDM', 'WIDTH_DDM', 'CLR_DDM']);
 
+// Batas klasifikasi frame Subtype 0x01 (Byte4 0x40).
+// Sebelumnya jendela Standby memakai |val52 - 105.8| < 6.0 (≈99.8–111.8 %) sehingga
+// tumpang tindih dengan Executive (85–102 %): Executive dengan RF 100–102 % salah
+// dibaca sebagai Standby (dan sebaliknya). Jendela kini dipisah dan zona abu-abu
+// 102–103 % diputuskan lewat CSB1 DDM (standby teramati ≈ -12.4 %).
+const GP_EXEC_RF_MIN = 85.0;    // CRS Pos. RF Level executive teramati ~99.4 %
+const GP_EXEC_RF_MAX = 102.0;
+const GP_STBY_RF_MIN = 103.0;   // CSB1 RF Level standby teramati 105.7–105.8 %
+const GP_STBY_RF_MAX = 112.0;
+const GP_STBY_DDM_MAX = -6.0;   // CSB1 DDM standby teramati ≈ -12.4 %
+
+// Toleransi umur cache (lihat catatan di ils_llz_thales421.js)
+const EXEC_STALE_MS = 30000;
+const STBY_STALE_MS = 120000;
+const PS_STALE_MS   = 120000;
+
 const PASSIVE_TIMEOUT = 4000;
 
 function readFloat(buf, offset) {
@@ -193,8 +209,16 @@ function decodePktC(pkt) {
         const val52 = readFloat(pkt, 52);
         if (!val52) return null;
 
+        const ddm56 = readFloat(pkt, 56);
+        const ddm56Pct = ddm56 !== null ? ddm56 * 100 : null;
+
         // Bedakan paket STANDBY (val52 ~105.8%) vs EXECUTIVE (val52 ~99.4%)
-        if (Math.abs(val52 - 105.8) < 6.0) {
+        const isStandbyFrame =
+            (val52 >= GP_STBY_RF_MIN && val52 <= GP_STBY_RF_MAX) ||
+            (val52 > GP_EXEC_RF_MAX && val52 < GP_STBY_RF_MIN &&
+                ddm56Pct !== null && ddm56Pct <= GP_STBY_DDM_MAX);
+
+        if (isStandbyFrame) {
             // PAKET STANDBY MEASUREMENT
             const params = {};
             for (const [key, off] of Object.entries(STBY_OFFSETS)) {
@@ -211,7 +235,7 @@ function decodePktC(pkt) {
                 is_remote: isRemote,
                 params
             };
-        } else if (val52 >= 85.0 && val52 <= 102.0) {
+        } else if (val52 >= GP_EXEC_RF_MIN && val52 <= GP_EXEC_RF_MAX) {
             // PAKET EXECUTIVE MEASUREMENT (CRS Pos RF Level ~99.4%)
             const params = {};
             for (const [key, off] of Object.entries(EXEC_OFFSETS)) {
@@ -327,6 +351,12 @@ class IlsGpThales421Parser extends BaseParser {
         this._stbyMon2 = null;
         this._psTx1 = null;
         this._psTx2 = null;
+        this._execMon1At = 0;
+        this._execMon2At = 0;
+        this._stbyMon1At = 0;
+        this._stbyMon2At = 0;
+        this._psTx1At = 0;
+        this._psTx2At = 0;
         this._txMain = 'TX1';
         this._txStby = 'TX2';
         this._isRemote = false;
@@ -384,8 +414,10 @@ class IlsGpThales421Parser extends BaseParser {
                 if (dec.type === 'POWER_SUPPLY_DATA') {
                     if (dec.tx === 'TX2') {
                         this._psTx2 = { ...(this._psTx2 || {}), ...dec.params };
+                        this._psTx2At = now;
                     } else {
                         this._psTx1 = { ...(this._psTx1 || {}), ...dec.params };
+                        this._psTx1At = now;
                     }
                     continue;
                 }
@@ -393,18 +425,22 @@ class IlsGpThales421Parser extends BaseParser {
                 if (dec.type === 'EXECUTIVE_DATA') {
                     if (dec.channel === 'MON2') {
                         this._execMon2 = { ...(this._execMon2 || {}), ...dec.params };
-                        if (!this._execMon1) this._execMon1 = { ...dec.params };
+                        this._execMon2At = now;
+                        if (!this._execMon1) { this._execMon1 = { ...dec.params }; this._execMon1At = now; }
                     } else {
                         this._execMon1 = { ...(this._execMon1 || {}), ...dec.params };
-                        if (!this._execMon2) this._execMon2 = { ...dec.params };
+                        this._execMon1At = now;
+                        if (!this._execMon2) { this._execMon2 = { ...dec.params }; this._execMon2At = now; }
                     }
                 } else if (dec.type === 'STANDBY_DATA') {
                     if (dec.channel === 'MON2') {
                         this._stbyMon2 = { ...(this._stbyMon2 || {}), ...dec.params };
-                        if (!this._stbyMon1) this._stbyMon1 = { ...dec.params };
+                        this._stbyMon2At = now;
+                        if (!this._stbyMon1) { this._stbyMon1 = { ...dec.params }; this._stbyMon1At = now; }
                     } else {
                         this._stbyMon1 = { ...(this._stbyMon1 || {}), ...dec.params };
-                        if (!this._stbyMon2) this._stbyMon2 = { ...dec.params };
+                        this._stbyMon1At = now;
+                        if (!this._stbyMon2) { this._stbyMon2 = { ...dec.params }; this._stbyMon2At = now; }
                     }
                 }
             }
@@ -423,10 +459,27 @@ class IlsGpThales421Parser extends BaseParser {
     }
 
     _buildOutput(d, isStale) {
+        const now = Date.now();
+        const isFresh = (ts, ttl) => ts > 0 && (now - ts) <= ttl;
+
         const exec1 = this._execMon1 || {};
         const exec2 = this._execMon2 || this._execMon1 || {};
         const stby1 = this._stbyMon1 || {};
         const stby2 = this._stbyMon2 || this._stbyMon1 || {};
+
+        const exec1Fresh = !!this._execMon1 && isFresh(this._execMon1At, EXEC_STALE_MS);
+        const exec2Fresh = !!this._execMon2 && isFresh(this._execMon2At || this._execMon1At, EXEC_STALE_MS);
+        const stby1Fresh = !!this._stbyMon1 && isFresh(this._stbyMon1At, STBY_STALE_MS);
+        const stby2Fresh = !!this._stbyMon2 && isFresh(this._stbyMon2At || this._stbyMon1At, STBY_STALE_MS);
+        const ps1Fresh = !!this._psTx1 && isFresh(this._psTx1At, PS_STALE_MS);
+        const ps2Fresh = !!this._psTx2 && isFresh(this._psTx2At, PS_STALE_MS);
+
+        // Parameter "legacy" (RF_POWER, DDM_COURSE, dst.) tetap terisi walau frame terakhir
+        // yang tiba adalah paket Power Supply, sehingga limitasi berbasis key lama tidak kosong.
+        const legacyParams = { ...(d.params || {}) };
+        for (const [k, v] of Object.entries(exec1)) {
+            if (v !== undefined && v !== null && legacyParams[k] === undefined) legacyParams[k] = v;
+        }
 
         return {
             success: true,
@@ -437,6 +490,22 @@ class IlsGpThales421Parser extends BaseParser {
                 status_label: this._isRemote ? 'Remote Maintenance' : 'Normal',
                 tx_main_label: `${this._txMain} MAIN`,
                 tx_stby_label: `${this._txStby} STBY`,
+
+                // Penanda kesegaran data per grup pengukuran
+                exec_mon1_updated_at: this._execMon1At ? new Date(this._execMon1At).toISOString() : null,
+                exec_mon2_updated_at: (this._execMon2At || this._execMon1At) ? new Date(this._execMon2At || this._execMon1At).toISOString() : null,
+                stby_mon1_updated_at: this._stbyMon1At ? new Date(this._stbyMon1At).toISOString() : null,
+                stby_mon2_updated_at: (this._stbyMon2At || this._stbyMon1At) ? new Date(this._stbyMon2At || this._stbyMon1At).toISOString() : null,
+                ps_tx1_updated_at: this._psTx1At ? new Date(this._psTx1At).toISOString() : null,
+                ps_tx2_updated_at: this._psTx2At ? new Date(this._psTx2At).toISOString() : null,
+                exec_mon1_stale: !exec1Fresh,
+                exec_mon2_stale: !exec2Fresh,
+                stby_mon1_stale: !stby1Fresh,
+                stby_mon2_stale: !stby2Fresh,
+                ps_tx1_stale: !ps1Fresh,
+                ps_tx2_stale: !ps2Fresh,
+                stby_available: !!(this._stbyMon1 || this._stbyMon2),
+                stby_fresh: stby1Fresh || stby2Fresh,
 
                 // EXECUTIVE MEASUREMENT MON 1 (Persis jendela ADRACS Executive)
                 exec_mon1_rf: exec1.RF_POWER,
@@ -512,7 +581,7 @@ class IlsGpThales421Parser extends BaseParser {
                 ps_tx2_obs_lights: this._psTx2?.obs_lights,
 
                 // Backward compatibility
-                ...d.params,
+                ...legacyParams,
             },
             status: 'Normal',
             alarms: [], warnings: [], triggeredParams: [],
@@ -565,7 +634,13 @@ class IlsGpThales421Parser extends BaseParser {
     }
 
     getLastData() { return this._lastDecoded ? this._lastDecoded.params : {}; }
-    reset() { this._buf = Buffer.alloc(0); }
+    reset() {
+        this._buf = Buffer.alloc(0);
+        // Koneksi baru selalu dimulai dari PASSIVE; mode ACTIVE hanya dipakai
+        // bila stream pasif benar-benar berhenti lebih dari PASSIVE_TIMEOUT.
+        this._mode = 'PASSIVE';
+        this._lastDataTime = Date.now();
+    }
 }
 
 module.exports = IlsGpThales421Parser;

@@ -162,6 +162,14 @@ const PASSIVE_TIMEOUT = 4000;
 const POLL_INTERVAL   = 2000;
 const POLL_REQ_DELAY  = 150;
 
+// Toleransi umur cache. Executive di-refresh ±5 detik saat mode ACTIVE, sedangkan
+// Standby hanya mengalir ketika jendela Standby ADRACS dibuka atau saat TX switchover
+// sehingga TTL-nya dibuat lebih longgar. Lewat TTL, grup data ditandai STALE agar
+// nilai lama tidak lagi ditampilkan seolah-olah data baru.
+const EXEC_STALE_MS = 30000;
+const STBY_STALE_MS = 120000;
+const PS_STALE_MS   = 120000;
+
 function readFloat(buf, offset) {
     try {
         if (offset + 4 > buf.length) return null;
@@ -322,14 +330,14 @@ function extractFrames(buf) {
     return results;
 }
 
-function checkAlarms(params) {
+function checkAlarms(params, prefix = '') {
     const alarms = [];
     for (const [key, lim] of Object.entries(LIMITS)) {
         const v = params[key];
         if (v == null) continue;
         if (v < lim[0] || v > lim[1]) {
             const [label, unit] = PARAM_LABELS[key] || [key, ''];
-            alarms.push(`${label}=${v.toFixed(3)}${unit !== '' ? ' ' + unit : ''} [${lim[0]}~${lim[1]}]`);
+            alarms.push(`${prefix}${label}=${v.toFixed(3)}${unit !== '' ? ' ' + unit : ''} [${lim[0]}~${lim[1]}]`);
         }
     }
     return alarms;
@@ -350,6 +358,12 @@ class IlsLlzThales421Parser extends BaseParser {
         this._stbyMon2 = null;
         this._psTx1 = null;
         this._psTx2 = null;
+        this._execMon1At = 0;
+        this._execMon2At = 0;
+        this._stbyMon1At = 0;
+        this._stbyMon2At = 0;
+        this._psTx1At = 0;
+        this._psTx2At = 0;
         this._txMain = 'TX1';
         this._txStby = 'TX2';
     }
@@ -405,8 +419,10 @@ class IlsLlzThales421Parser extends BaseParser {
                 if (dec.type === 'POWER_SUPPLY_DATA') {
                     if (dec.tx === 'TX2') {
                         this._psTx2 = { ...(this._psTx2 || {}), ...dec.params };
+                        this._psTx2At = now;
                     } else {
                         this._psTx1 = { ...(this._psTx1 || {}), ...dec.params };
+                        this._psTx1At = now;
                     }
                     continue;
                 }
@@ -415,8 +431,10 @@ class IlsLlzThales421Parser extends BaseParser {
                 if (dec.type === 'STANDBY_DATA') {
                     if (dec.channel === 'MON2') {
                         this._stbyMon2 = { ...(this._stbyMon2 || {}), ...dec.params };
+                        this._stbyMon2At = now;
                     } else {
                         this._stbyMon1 = { ...(this._stbyMon1 || {}), ...dec.params };
+                        this._stbyMon1At = now;
                     }
                     continue;
                 }
@@ -432,8 +450,10 @@ class IlsLlzThales421Parser extends BaseParser {
                 if (dec.isExecStream) {
                     if (dec.channel === 'MON2') {
                         this._execMon2 = { ...(this._execMon2 || {}), ...validParams };
+                        this._execMon2At = now;
                     } else {
                         this._execMon1 = { ...(this._execMon1 || {}), ...validParams };
+                        this._execMon1At = now;
                     }
                 }
             }
@@ -441,6 +461,9 @@ class IlsLlzThales421Parser extends BaseParser {
             const latest = frames[frames.length - 1];
             this._lastDecoded = latest.decoded;
             this._lastDataTime = now;
+            // Stream pasif sudah kembali mengalir — hentikan polling mandiri agar
+            // tidak bertabrakan dengan sesi ADRACS di Moxa.
+            if (this._mode === 'ACTIVE') this._mode = 'PASSIVE';
             const advance = latest.decoded.frameLen ? latest.decoded.frameLen : PKT_C_SIZE;
             this._buf = this._buf.slice(latest.pos + advance);
 
@@ -451,7 +474,8 @@ class IlsLlzThales421Parser extends BaseParser {
     }
 
     _buildOutput(d, isStale) {
-        const alarms = checkAlarms(d.params);
+        const now = Date.now();
+        const isFresh = (ts, ttl) => ts > 0 && (now - ts) <= ttl;
 
         const exec1 = this._execMon1 || {};
         // Di Thales 421, pemancar TX (Executive) memancarkan sinyal yang sama ke kedua sensor monitor (MON 1 dan MON 2).
@@ -459,6 +483,34 @@ class IlsLlzThales421Parser extends BaseParser {
         const exec2 = this._execMon2 || this._execMon1 || {};
         const stby1 = this._stbyMon1 || {};
         const stby2 = this._stbyMon2 || this._stbyMon1 || {};
+
+        const exec1Fresh = !!this._execMon1 && isFresh(this._execMon1At, EXEC_STALE_MS);
+        const exec2Fresh = !!(this._execMon2 || this._execMon1) &&
+            isFresh(this._execMon2At || this._execMon1At, EXEC_STALE_MS);
+        const stby1Fresh = !!this._stbyMon1 && isFresh(this._stbyMon1At, STBY_STALE_MS);
+        const stby2Fresh = !!(this._stbyMon2 || this._stbyMon1) &&
+            isFresh(this._stbyMon2At || this._stbyMon1At, STBY_STALE_MS);
+        const ps1Fresh = !!this._psTx1 && isFresh(this._psTx1At, PS_STALE_MS);
+        const ps2Fresh = !!this._psTx2 && isFresh(this._psTx2At, PS_STALE_MS);
+
+        // Alarm dievaluasi dari seluruh cache pengukuran yang masih segar (Executive & Standby),
+        // bukan hanya frame terakhir yang kebetulan diterima.
+        const alarms = [];
+        const collectAlarms = (cache, fresh, label) => {
+            if (!cache || !fresh) return;
+            for (const a of checkAlarms(cache)) alarms.push(`${label} · ${a}`);
+        };
+        collectAlarms(this._execMon1, exec1Fresh, 'MON1 Exec');
+        collectAlarms(this._execMon2, exec2Fresh && !!this._execMon2, 'MON2 Exec');
+        collectAlarms(this._stbyMon1, stby1Fresh, 'MON1 Stby');
+        collectAlarms(this._stbyMon2, stby2Fresh && !!this._stbyMon2, 'MON2 Stby');
+
+        // Parameter "legacy" (CRS_RF, WIDTH_RF, dst.) tetap terisi walau frame terakhir
+        // yang tiba adalah paket Power Supply, sehingga limitasi berbasis key lama tidak kosong.
+        const legacyParams = { ...(d.params || {}) };
+        for (const [k, v] of Object.entries(exec1)) {
+            if (v !== undefined && v !== null && legacyParams[k] === undefined) legacyParams[k] = v;
+        }
 
         return {
             success: true,
@@ -469,6 +521,22 @@ class IlsLlzThales421Parser extends BaseParser {
                 status_label: 'Normal',
                 tx_main_label: `${this._txMain} MAIN`,
                 tx_stby_label: `${this._txStby} STBY`,
+
+                // Penanda kesegaran data per grup pengukuran
+                exec_mon1_updated_at: this._execMon1At ? new Date(this._execMon1At).toISOString() : null,
+                exec_mon2_updated_at: (this._execMon2At || this._execMon1At) ? new Date(this._execMon2At || this._execMon1At).toISOString() : null,
+                stby_mon1_updated_at: this._stbyMon1At ? new Date(this._stbyMon1At).toISOString() : null,
+                stby_mon2_updated_at: (this._stbyMon2At || this._stbyMon1At) ? new Date(this._stbyMon2At || this._stbyMon1At).toISOString() : null,
+                ps_tx1_updated_at: this._psTx1At ? new Date(this._psTx1At).toISOString() : null,
+                ps_tx2_updated_at: this._psTx2At ? new Date(this._psTx2At).toISOString() : null,
+                exec_mon1_stale: !exec1Fresh,
+                exec_mon2_stale: !exec2Fresh,
+                stby_mon1_stale: !stby1Fresh,
+                stby_mon2_stale: !stby2Fresh,
+                ps_tx1_stale: !ps1Fresh,
+                ps_tx2_stale: !ps2Fresh,
+                stby_available: !!(this._stbyMon1 || this._stbyMon2),
+                stby_fresh: stby1Fresh || stby2Fresh,
 
                 // EXECUTIVE MEASUREMENT MON 1 (100% MURNI DATA ASLI DARI ALAT)
                 exec_mon1_rf: exec1.CRS_RF,
@@ -550,7 +618,7 @@ class IlsLlzThales421Parser extends BaseParser {
                 ps_tx2_obs_lights: this._psTx2?.obs_lights,
 
                 // Default overall parameters (Backward compatibility)
-                ...d.params,
+                ...legacyParams,
             },
             status: alarms.length > 0 ? 'Alarm' : 'Normal',
             alarms, warnings: [], triggeredParams: alarms,
@@ -581,6 +649,10 @@ class IlsLlzThales421Parser extends BaseParser {
                 { bytes: buildThalesFrame([0x05, 0x00, 0xF0, 0x06, 0xF9, 0x06, nextSeq(), 0x12, 0x01, 0x01, 0x40, 0x00, 0x00]), label: 'LLZ_POLL_STATUS' },
                 { bytes: buildThalesFrame([0x05, 0x00, 0xF0, 0x06, 0xF9, 0x06, nextSeq(), 0x12, 0x01, 0x0C, 0x00, 0x00, 0x00]), label: 'LLZ_EXEC_MON1' },
                 { bytes: buildThalesFrame([0x05, 0x00, 0xF0, 0x06, 0xF9, 0x06, nextSeq(), 0x12, 0x01, 0x0C, 0x10, 0x00, 0x00]), label: 'LLZ_EXEC_MON2' },
+                // Standby Measurement (Subtype 0x0E) — sebelumnya tidak pernah diminta sehingga
+                // saat mode ACTIVE hanya Executive yang terisi. 0x00 = MON 1, 0x10 = MON 2.
+                { bytes: buildThalesFrame([0x05, 0x00, 0xF0, 0x06, 0xF9, 0x06, nextSeq(), 0x12, 0x01, 0x0E, 0x00, 0x00, 0x00]), label: 'LLZ_STBY_MON1' },
+                { bytes: buildThalesFrame([0x05, 0x00, 0xF0, 0x06, 0xF9, 0x06, nextSeq(), 0x12, 0x01, 0x0E, 0x10, 0x00, 0x00]), label: 'LLZ_STBY_MON2' },
                 { bytes: buildThalesFrame([0x05, 0x00, 0xF0, 0x06, 0xF9, 0x06, nextSeq(), 0x12, 0x01, 0x1A, 0x20, 0x00, 0x00]), label: 'LLZ_PSU_TX1' },
                 { bytes: buildThalesFrame([0x05, 0x00, 0xF0, 0x06, 0xF9, 0x06, nextSeq(), 0x12, 0x01, 0x1A, 0x30, 0x00, 0x00]), label: 'LLZ_PSU_TX2' }
             );
@@ -605,7 +677,13 @@ class IlsLlzThales421Parser extends BaseParser {
         return this._mode;
     }
     getLastData()       { return this._lastDecoded ? this._lastDecoded.params : {}; }
-    reset()             { this._buf = Buffer.alloc(0); }
+    reset() {
+        this._buf = Buffer.alloc(0);
+        // Koneksi baru selalu dimulai dari PASSIVE; mode ACTIVE hanya dipakai
+        // bila stream pasif benar-benar berhenti lebih dari PASSIVE_TIMEOUT.
+        this._mode = 'PASSIVE';
+        this._lastDataTime = Date.now();
+    }
 }
 
 module.exports = IlsLlzThales421Parser;

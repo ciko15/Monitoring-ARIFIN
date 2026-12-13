@@ -3090,12 +3090,30 @@
             });
         } else if (parserId === 'ils_gp_thales421') {
             const sup = 'ILS-GP';
+            // Indikator kesegaran Standby: Thales hanya mengalirkan paket Standby saat
+            // jendela Standby ADRACS dibuka / TX switchover, jadi data bisa lama (STALE).
+            const deviceStale = data._stale === true;
+            const stbyFresh = data.stby_fresh === true && !deviceStale;
+            const stbyText = stbyFresh
+                ? 'Fresh'
+                : (deviceStale
+                    ? 'STALE · perangkat tidak mengirim data'
+                    : (data.stby_mon1_updated_at
+                        ? `STALE · terakhir ${new Date(data.stby_mon1_updated_at).toLocaleString('id-ID')}`
+                        : 'Menunggu stream standby'));
+            const stbyColor = stbyFresh ? '#00ff88' : (deviceStale || data.stby_mon1_updated_at ? '#ffb020' : '#5a8aaa');
+            const stbyTitle = (mon) => {
+                const base = `STANDBY MEASUREMENT (MON ${mon})`;
+                if (!deviceStale && data[`stby_mon${mon}_stale`] === false) return base;
+                return base + (deviceStale || data[`stby_mon${mon}_updated_at`] ? ' · STALE' : ' · BELUM ADA DATA');
+            };
             sections.push({
                 title: 'SYSTEM STATUS', params: [
                     ['TX MAIN', data.tx_main_label || '—', '#00ffcc'],
                     ['TX STANDBY', data.tx_stby_label || '—', '#5a8aaa'],
                     ['MODE', data._mode === 'ACTIVE' ? 'Active Poll' : 'Passive Sniff', '#00d4ff'],
                     ['STATUS', data.status_label || 'Normal', '#00ffcc'],
+                    ['STANDBY DATA', stbyText, stbyColor],
                 ]
             });
 
@@ -3149,7 +3167,7 @@
                 ['CLR Width DDM (%)', data.stby_mon1_clr_ddm ?? '—', '#a0d8ef'],
                 ['CLR Width SDM (%)', data.stby_mon1_clr_sdm ?? '—', '#a0d8ef'],
             ];
-            sections.push({ title: 'STANDBY MEASUREMENT (MON 1)', params: stbyMon1List });
+            sections.push({ title: stbyTitle(1), params: stbyMon1List });
 
             // 4. STANDBY MEASUREMENT MON 2 (Persis Jendela ADRACS Standby)
             const stbyMon2List = [
@@ -3163,7 +3181,7 @@
                 ['CLR Width DDM (%)', data.stby_mon2_clr_ddm ?? '—', '#a0d8ef'],
                 ['CLR Width SDM (%)', data.stby_mon2_clr_sdm ?? '—', '#a0d8ef'],
             ];
-            sections.push({ title: 'STANDBY MEASUREMENT (MON 2)', params: stbyMon2List });
+            sections.push({ title: stbyTitle(2), params: stbyMon2List });
 
             // 5. CURRENT MAINTENANCE ALERT DATA / POWER SUPPLY (TX 1 & TX 2)
             const gpPsTx1List = [
@@ -3192,12 +3210,30 @@
 
         } else if (parserId === 'ils_llz_thales421') {
             const sup = 'ILS-LLZ';
+            // Indikator kesegaran Standby: paket Subtype 0x0E hanya mengalir saat jendela
+            // Standby ADRACS dibuka / TX switchover atau ketika di-poll mode ACTIVE.
+            const deviceStale = data._stale === true;
+            const stbyFresh = data.stby_fresh === true && !deviceStale;
+            const stbyText = stbyFresh
+                ? 'Fresh'
+                : (deviceStale
+                    ? 'STALE · perangkat tidak mengirim data'
+                    : (data.stby_mon1_updated_at
+                        ? `STALE · terakhir ${new Date(data.stby_mon1_updated_at).toLocaleString('id-ID')}`
+                        : 'Menunggu stream standby'));
+            const stbyColor = stbyFresh ? '#00ff88' : (deviceStale || data.stby_mon1_updated_at ? '#ffb020' : '#5a8aaa');
+            const stbyTitle = (mon) => {
+                const base = `STANDBY MEASUREMENT (MON ${mon})`;
+                if (!deviceStale && data[`stby_mon${mon}_stale`] === false) return base;
+                return base + (deviceStale || data[`stby_mon${mon}_updated_at`] ? ' · STALE' : ' · BELUM ADA DATA');
+            };
             sections.push({
                 title: 'SYSTEM STATUS', params: [
                     ['TX MAIN', data.tx_main_label || '—', '#00ffcc'],
                     ['TX STANDBY', data.tx_stby_label || '—', '#5a8aaa'],
                     ['MODE', data._mode === 'ACTIVE' ? 'Active Poll' : 'Passive Sniff', '#00d4ff'],
                     ['STATUS', data.status_label || 'Normal', '#00ffcc'],
+                    ['STANDBY DATA', stbyText, stbyColor],
                 ]
             });
 
@@ -3259,7 +3295,7 @@
                 ['CRS/CLR RF Freq (Hz)', data.stby_mon1_rf_freq ?? '—', '#00d4ff'],
                 ['Frequency Deviation (kHz)', data.stby_mon1_freq_dev ?? '—', '#00d4ff'],
             ];
-            sections.push({ title: 'STANDBY MEASUREMENT (MON 1)', params: stbyMon1List });
+            sections.push({ title: stbyTitle(1), params: stbyMon1List });
 
             // 4. STANDBY MEASUREMENT MON 2
             const stbyMon2List = [
@@ -3275,7 +3311,7 @@
                 ['CRS/CLR RF Freq (Hz)', data.stby_mon2_rf_freq ?? '—', '#00d4ff'],
                 ['Frequency Deviation (kHz)', data.stby_mon2_freq_dev ?? '—', '#00d4ff'],
             ];
-            sections.push({ title: 'STANDBY MEASUREMENT (MON 2)', params: stbyMon2List });
+            sections.push({ title: stbyTitle(2), params: stbyMon2List });
 
             // 5. CURRENT MAINTENANCE ALERT DATA / POWER SUPPLY (TX 1 & TX 2)
             const psTx1List = [
