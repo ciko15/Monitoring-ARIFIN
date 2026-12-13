@@ -48,6 +48,21 @@ Format versi mengikuti SemVer: `major.minor.patch`.
 - Dashboard menampilkan baris **STANDBY DATA** (Fresh/STALE) dan penanda pada judul seksi Standby.
 - Uji offline: `node test_ils_thales421_offline.js` (43 pemeriksaan).
 
+### Keamanan & Deployment (Solace AMQP)
+
+- Sanitasi kredensial di file contoh, dokumentasi, dan script dev: `.env.example`,
+  `Dokumentasi/message-topology.md`, `test_amqp091.js`, `test_vhost.js`, `cek_snmpwalk.js`,
+  serta script setup radar/DVOR (API key dibaca dari `RADAR_API_KEY`).
+- `pm2env.txt` (dump berisi kredensial) dihapus dari repo; `.gitignore` diperketat untuk
+  `.env.*`, `*.pem`, `*.key`, `pm2_*.txt`, `db/*.db`, dan file `.bak`.
+- UI tidak lagi menampilkan host/user default internal Solace.
+- Kode produksi (`ecosystem*.config.js`, `src/connection/ems.js`, `db/database.js`)
+  **tidak diubah** agar site yang sudah berjalan tidak terganggu.
+- **Wajib rotasi** kredensial yang pernah terekspos: user/password Solace, API key radar,
+  SNMP community, password user aplikasi, dan token GitHub. Repo disarankan dibuat **privat**.
+- Alur push/pull aman: `git pull --rebase`, jangan commit file runtime
+  (`db/*.db`, `logs/`, dump PM2, `.env`), dan jangan `force push` ke branch bersama.
+
 ### Kompatibilitas Pusat
 
 - Aplikasi pusat minimal versi **v1.5.1** untuk membaca `targets_detail` ADS-B.
@@ -60,6 +75,7 @@ Format versi mengikuti SemVer: `major.minor.patch`.
 - `1b18597` — feat(adsb): decode CAT021 position velocity dan identity untuk fusion
 - `5543653` — feat(adsb): parse multi-record CAT021 per data block
 - `090d8f4` — fix(ils): polling Standby, pulihkan mode PASSIVE, dan penanda data stale
+- `cbec5c6` — chore(security): sanitasi kredensial di contoh env, dokumentasi, dan script dev
 
 ## v1.0.0 — Baseline
 
