@@ -100,6 +100,267 @@ function bearingDeg(lat1, lon1, lat2, lon2) {
 }
 
 // ── CAT021 Decoder (Position, velocity, identity) ────────────────────────────
+function parseCat021Record(data, offset, totalLength, stationLat, stationLon) {
+    const fspec = [];
+    while (offset < totalLength) {
+        const byte = data[offset++];
+        fspec.push(byte);
+        if ((byte & 0x01) === 0) break;
+        if (fspec.length > 6) break;
+    }
+    if (fspec.length === 0) return null;
+
+    const items = [];
+    fspec.forEach((byte, byteIndex) => {
+        const names = CAT021_ITEMS[byteIndex] || [];
+        names.forEach((name, bitIndex) => {
+            if (byte & (0x80 >> bitIndex)) items.push(name);
+        });
+    });
+
+    const target = {
+        id: '',
+        icao: null,
+        callsign: '',
+        sac: null,
+        sic: null,
+        squawk: '—',
+        track_number: null,
+        time_of_day: null,
+        lat: null,
+        lon: null,
+        alt: null,
+        fl: null,
+        speed: null,
+        ground_speed_kt: null,
+        heading: null,
+        track_angle: null,
+        magnetic_heading: null,
+        range_nm: null,
+        azimuth_deg: null,
+        source_type: 'adsb',
+        last_seen: Date.now()
+    };
+
+    for (const item of items) {
+        if (offset >= totalLength) break;
+        try {
+            switch (item) {
+                case '010':
+                    if (offset + 2 <= totalLength) {
+                        target.sac = data[offset];
+                        target.sic = data[offset + 1];
+                    }
+                    offset += 2;
+                    break;
+                case '040': {
+                    let ext = true;
+                    while (ext && offset < totalLength) ext = (data[offset++] & 0x01) !== 0;
+                    break;
+                }
+                case '161':
+                    if (offset + 2 <= totalLength) target.track_number = (data[offset] << 8) | data[offset + 1];
+                    offset += 2;
+                    break;
+                case '015':
+                    offset += 1;
+                    break;
+                case '071':
+                    if (offset + 3 <= totalLength) {
+                        const raw = (data[offset] << 16) | (data[offset + 1] << 8) | data[offset + 2];
+                        target.time_of_day = Number((raw / 128).toFixed(3));
+                    }
+                    offset += 3;
+                    break;
+                case '130':
+                    if (offset + 6 <= totalLength) {
+                        const latRaw = readSigned24(data, offset);
+                        const lonRaw = readSigned24(data, offset + 3);
+                        target.lat = Number((latRaw * 180 / 8388608).toFixed(6));
+                        target.lon = Number((lonRaw * 180 / 8388608).toFixed(6));
+                    }
+                    offset += 6;
+                    break;
+                case '131':
+                    if (offset + 8 <= totalLength) {
+                        const latRaw = data.readInt32BE(offset);
+                        const lonRaw = data.readInt32BE(offset + 4);
+                        target.lat = Number((latRaw * 180 / 1073741824).toFixed(6));
+                        target.lon = Number((lonRaw * 180 / 1073741824).toFixed(6));
+                    }
+                    offset += 8;
+                    break;
+                case '072':
+                case '073':
+                case '075':
+                case '077':
+                    offset += 3;
+                    break;
+                case '074':
+                case '076':
+                    offset += 4;
+                    break;
+                case '150':
+                case '151':
+                    offset += 2;
+                    break;
+                case '080':
+                    if (offset + 3 <= totalLength) {
+                        target.icao = ((data[offset] << 16) | (data[offset + 1] << 8) | data[offset + 2])
+                            .toString(16).toUpperCase().padStart(6, '0');
+                    }
+                    offset += 3;
+                    break;
+                case '140':
+                    if (offset + 2 <= totalLength) {
+                        const raw = data.readInt16BE(offset);
+                        target.alt = Number((raw * 6.25).toFixed(0));
+                    }
+                    offset += 2;
+                    break;
+                case '090': {
+                    let ext = true;
+                    while (ext && offset < totalLength) ext = (data[offset++] & 0x01) !== 0;
+                    break;
+                }
+                case '210':
+                    offset += 1;
+                    break;
+                case '070':
+                    if (offset + 2 <= totalLength) {
+                        const m3aRaw = (data[offset] << 8) | data[offset + 1];
+                        const a = (m3aRaw >> 9) & 0x07;
+                        const b = (m3aRaw >> 6) & 0x07;
+                        const c = (m3aRaw >> 3) & 0x07;
+                        const d = m3aRaw & 0x07;
+                        target.squawk = `${a}${b}${c}${d}`;
+                    }
+                    offset += 2;
+                    break;
+                case '230':
+                    offset += 2;
+                    break;
+                case '145':
+                    if (offset + 2 <= totalLength) {
+                        const raw = data.readInt16BE(offset);
+                        target.fl = Number((raw * 0.25).toFixed(0));
+                        target.alt = Math.round(target.fl * 100);
+                    }
+                    offset += 2;
+                    break;
+                case '152':
+                    if (offset + 2 <= totalLength) {
+                        target.magnetic_heading = Number((data.readUInt16BE(offset) * 360 / 65536).toFixed(1));
+                    }
+                    offset += 2;
+                    break;
+                case '200':
+                    offset += 1;
+                    break;
+                case '155':
+                case '157':
+                    offset += 2;
+                    break;
+                case '160':
+                    if (offset + 4 <= totalLength) {
+                        const gsRaw = data.readUInt16BE(offset);
+                        const hdgRaw = data.readUInt16BE(offset + 2);
+                        target.ground_speed_kt = Number((gsRaw * (3600 / 16384)).toFixed(1));
+                        target.speed = target.ground_speed_kt;
+                        target.track_angle = Number((hdgRaw * 360 / 65536).toFixed(1));
+                        target.heading = target.track_angle;
+                    }
+                    offset += 4;
+                    break;
+                case '165':
+                    offset += 2;
+                    break;
+                case '170':
+                    if (offset + 6 <= totalLength) {
+                        target.callsign = decode6BitString(data.subarray(offset, offset + 6));
+                    }
+                    offset += 6;
+                    break;
+                case '020':
+                    offset += 1;
+                    break;
+                case '220': {
+                    // MET Information: spec byte + optional fixed fields.
+                    const spec = data[offset++] || 0;
+                    if (spec & 0x80) offset += 2; // wind speed
+                    if (spec & 0x40) offset += 2; // wind direction
+                    if (spec & 0x20) offset += 2; // temperature
+                    if (spec & 0x10) offset += 1; // turbulence
+                    // Extension MET tidak umum; hentikan record agar offset tidak salah.
+                    if (spec & 0x01) return { target: target.id ? target : null, nextOffset: totalLength };
+                    break;
+                }
+                case '146':
+                case '148':
+                    offset += 2;
+                    break;
+                case '110': {
+                    const nc = offset + 1 < totalLength ? data[offset + 1] : 0;
+                    offset += 2;
+                    if (nc > 0 && offset < totalLength) {
+                        const rep = data[offset++];
+                        offset += rep * 15;
+                    }
+                    break;
+                }
+                case '016':
+                case '008':
+                case '132':
+                case '400':
+                    offset += 1;
+                    break;
+                case '271': {
+                    const first = data[offset++] || 0;
+                    if (first & 0x01) return { target: target.id ? target : null, nextOffset: totalLength };
+                    break;
+                }
+                case '250': {
+                    if (offset < totalLength) {
+                        const rep = data[offset++];
+                        offset += rep * 8;
+                    }
+                    break;
+                }
+                case '260':
+                    offset += 7;
+                    break;
+                case '295': {
+                    let ext = true;
+                    while (ext && offset < totalLength) ext = (data[offset++] & 0x01) !== 0;
+                    break;
+                }
+                default:
+                    return { target: target.id ? target : null, nextOffset: totalLength };
+            }
+        } catch (itemError) {
+            return { target: target.id ? target : null, nextOffset: totalLength };
+        }
+    }
+
+    if (!target.heading && target.magnetic_heading !== null) {
+        target.heading = target.magnetic_heading;
+        target.track_angle = target.magnetic_heading;
+    }
+    target.id = target.icao || target.callsign || (target.squawk !== '—' ? `SQ${target.squawk}` : '');
+    if (Number.isFinite(Number(stationLat)) && Number.isFinite(Number(stationLon)) &&
+        target.lat !== null && target.lon !== null) {
+        target.range_nm = Number(distanceNm(stationLat, stationLon, target.lat, target.lon).toFixed(2));
+        target.azimuth_deg = Number(bearingDeg(stationLat, stationLon, target.lat, target.lon).toFixed(1));
+    }
+
+    return {
+        target: target.id ? target : null,
+        nextOffset: offset,
+        sac: target.sac,
+        sic: target.sic
+    };
+}
+
 function decodeCat021(data, stationLat = null, stationLon = null) {
     try {
         if (!data || data.length < 4) return null;
@@ -108,215 +369,23 @@ function decodeCat021(data, stationLat = null, stationLon = null) {
         const totalLength = (data[1] << 8) | data[2];
         if (data.length < totalLength || totalLength < 4) return null;
 
+        const targets = [];
+        let sac = 0;
+        let sic = 0;
         let offset = 3;
-        const fspec = [];
+
+        // Satu data block CAT021 dapat berisi beberapa record target.
         while (offset < totalLength) {
-            const byte = data[offset++];
-            fspec.push(byte);
-            if ((byte & 0x01) === 0) break;
-            if (fspec.length > 6) break;
+            const parsed = parseCat021Record(data, offset, totalLength, stationLat, stationLon);
+            if (!parsed) break;
+            if (parsed.target) targets.push(parsed.target);
+            if (sac === 0 && parsed.sac !== null && parsed.sac !== undefined) sac = parsed.sac;
+            if (sic === 0 && parsed.sic !== null && parsed.sic !== undefined) sic = parsed.sic;
+            if (!Number.isFinite(parsed.nextOffset) || parsed.nextOffset <= offset) break;
+            offset = parsed.nextOffset;
         }
 
-        const items = [];
-        fspec.forEach((byte, byteIndex) => {
-            const names = CAT021_ITEMS[byteIndex] || [];
-            names.forEach((name, bitIndex) => {
-                if (byte & (0x80 >> bitIndex)) items.push(name);
-            });
-        });
-
-        const target = {
-            id: '',
-            icao: null,
-            callsign: '',
-            sac: null,
-            sic: null,
-            squawk: '—',
-            track_number: null,
-            time_of_day: null,
-            lat: null,
-            lon: null,
-            alt: null,
-            fl: null,
-            speed: null,
-            ground_speed_kt: null,
-            heading: null,
-            track_angle: null,
-            magnetic_heading: null,
-            range_nm: null,
-            azimuth_deg: null,
-            source_type: 'adsb',
-            last_seen: Date.now()
-        };
-
-        for (const item of items) {
-            if (offset >= totalLength) break;
-            try {
-                switch (item) {
-                    case '010':
-                        if (offset + 2 <= totalLength) {
-                            target.sac = data[offset];
-                            target.sic = data[offset + 1];
-                        }
-                        offset += 2;
-                        break;
-                    case '040': {
-                        let ext = true;
-                        while (ext && offset < totalLength) ext = (data[offset++] & 0x01) !== 0;
-                        break;
-                    }
-                    case '161':
-                        if (offset + 2 <= totalLength) {
-                            target.track_number = (data[offset] << 8) | data[offset + 1];
-                        }
-                        offset += 2;
-                        break;
-                    case '015':
-                        offset += 1;
-                        break;
-                    case '071':
-                        if (offset + 3 <= totalLength) {
-                            const raw = (data[offset] << 16) | (data[offset + 1] << 8) | data[offset + 2];
-                            target.time_of_day = Number((raw / 128).toFixed(3));
-                        }
-                        offset += 3;
-                        break;
-                    case '130':
-                        if (offset + 6 <= totalLength) {
-                            const latRaw = readSigned24(data, offset);
-                            const lonRaw = readSigned24(data, offset + 3);
-                            target.lat = Number((latRaw * 180 / 8388608).toFixed(6));
-                            target.lon = Number((lonRaw * 180 / 8388608).toFixed(6));
-                        }
-                        offset += 6;
-                        break;
-                    case '131':
-                        if (offset + 8 <= totalLength) {
-                            const latRaw = data.readInt32BE(offset);
-                            const lonRaw = data.readInt32BE(offset + 4);
-                            target.lat = Number((latRaw * 180 / 1073741824).toFixed(6));
-                            target.lon = Number((lonRaw * 180 / 1073741824).toFixed(6));
-                        }
-                        offset += 8;
-                        break;
-                    case '072':
-                    case '073':
-                    case '075':
-                    case '077':
-                        offset += 3;
-                        break;
-                    case '074':
-                    case '076':
-                        offset += 4;
-                        break;
-                    case '150':
-                    case '151':
-                        offset += 2;
-                        break;
-                    case '080':
-                        if (offset + 3 <= totalLength) {
-                            target.icao = ((data[offset] << 16) | (data[offset + 1] << 8) | data[offset + 2])
-                                .toString(16).toUpperCase().padStart(6, '0');
-                        }
-                        offset += 3;
-                        break;
-                    case '140':
-                        if (offset + 2 <= totalLength) {
-                            const raw = data.readInt16BE(offset);
-                            target.alt = Number((raw * 6.25).toFixed(0));
-                        }
-                        offset += 2;
-                        break;
-                    case '090': {
-                        let ext = true;
-                        while (ext && offset < totalLength) ext = (data[offset++] & 0x01) !== 0;
-                        break;
-                    }
-                    case '210':
-                        offset += 1;
-                        break;
-                    case '070':
-                        if (offset + 2 <= totalLength) {
-                            const m3aRaw = (data[offset] << 8) | data[offset + 1];
-                            const a = (m3aRaw >> 9) & 0x07;
-                            const b = (m3aRaw >> 6) & 0x07;
-                            const c = (m3aRaw >> 3) & 0x07;
-                            const d = m3aRaw & 0x07;
-                            target.squawk = `${a}${b}${c}${d}`;
-                        }
-                        offset += 2;
-                        break;
-                    case '230':
-                        offset += 2;
-                        break;
-                    case '145':
-                        if (offset + 2 <= totalLength) {
-                            const raw = data.readInt16BE(offset);
-                            target.fl = Number((raw * 0.25).toFixed(0));
-                            target.alt = Math.round(target.fl * 100);
-                        }
-                        offset += 2;
-                        break;
-                    case '152':
-                        if (offset + 2 <= totalLength) {
-                            target.magnetic_heading = Number((data.readUInt16BE(offset) * 360 / 65536).toFixed(1));
-                        }
-                        offset += 2;
-                        break;
-                    case '200':
-                        offset += 1;
-                        break;
-                    case '155':
-                    case '157':
-                        offset += 2;
-                        break;
-                    case '160':
-                        if (offset + 4 <= totalLength) {
-                            const gsRaw = data.readUInt16BE(offset);
-                            const hdgRaw = data.readUInt16BE(offset + 2);
-                            target.ground_speed_kt = Number((gsRaw * (3600 / 16384)).toFixed(1));
-                            target.speed = target.ground_speed_kt;
-                            target.track_angle = Number((hdgRaw * 360 / 65536).toFixed(1));
-                            target.heading = target.track_angle;
-                        }
-                        offset += 4;
-                        break;
-                    case '165':
-                        offset += 2;
-                        break;
-                    case '170':
-                        if (offset + 6 <= totalLength) {
-                            target.callsign = decode6BitString(data.subarray(offset, offset + 6));
-                        }
-                        offset += 6;
-                        break;
-                    default:
-                        // Item setelah 170 tidak diperlukan untuk track display.
-                        // Hentikan loop agar offset tidak bergeser salah.
-                        offset = totalLength;
-                        break;
-                }
-            } catch (itemError) {
-                break;
-            }
-        }
-
-        if (!target.heading && target.magnetic_heading !== null) {
-            target.heading = target.magnetic_heading;
-            target.track_angle = target.magnetic_heading;
-        }
-        target.id = target.icao || target.callsign || (target.squawk !== '—' ? `SQ${target.squawk}` : '');
-        if (Number.isFinite(Number(stationLat)) && Number.isFinite(Number(stationLon)) &&
-            target.lat !== null && target.lon !== null) {
-            target.range_nm = Number(distanceNm(stationLat, stationLon, target.lat, target.lon).toFixed(2));
-            target.azimuth_deg = Number(bearingDeg(stationLat, stationLon, target.lat, target.lon).toFixed(1));
-        }
-
-        return {
-            sac: target.sac ?? 0,
-            sic: target.sic ?? 0,
-            targets: target.id ? [target] : []
-        };
+        return { sac, sic, targets };
     } catch (e) {
         return null;
     }
