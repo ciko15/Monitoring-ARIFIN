@@ -41,50 +41,281 @@ for (const [name, ids] of Object.entries(ADSB_SAC_SIC)) {
     SIC_TO_STATION[ids.sic] = name;
 }
 
-// ── CAT021 Decoder (Custom Heuristic) ─────────────────────────────────────────
-function decodeCat021(data) {
+// Urutan item FSPEC CAT021 edisi 2.1. Hanya item sebelum 170 yang diproses;
+// item setelah 170 tidak diperlukan untuk track display.
+const CAT021_ITEMS = [
+    ['010', '040', '161', '015', '071', '130', '131'],
+    ['072', '150', '151', '080', '073', '074', '075'],
+    ['076', '140', '090', '210', '070', '230', '145'],
+    ['152', '200', '155', '157', '160', '165', '077'],
+    ['170', '020', '220', '146', '148', '110', '016'],
+    ['008', '271', '132', '250', '260', '400', '295']
+];
+
+function decode6BitString(bytes) {
+    const chars = ' ???????????????' +
+        ' 0123456789?????' +
+        '?ABCDEFGHIJKLMNOP' +
+        'QRSTUVWXYZ??????';
+    let str = '';
+    let bitBuffer = 0;
+    let bitCount = 0;
+    for (const b of bytes) {
+        bitBuffer = (bitBuffer << 8) | b;
+        bitCount += 8;
+        while (bitCount >= 6) {
+            bitCount -= 6;
+            const code = (bitBuffer >> bitCount) & 0x3F;
+            const ch = chars[code] || '';
+            if (ch && ch !== '?') str += ch;
+        }
+    }
+    return str.trim();
+}
+
+function readSigned24(data, offset) {
+    let raw = (data[offset] << 16) | (data[offset + 1] << 8) | data[offset + 2];
+    if (raw & 0x800000) raw -= 0x1000000;
+    return raw;
+}
+
+function distanceNm(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const toRad = v => (v * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return (2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))) / 1852;
+}
+
+function bearingDeg(lat1, lon1, lat2, lon2) {
+    const toRad = v => (v * Math.PI) / 180;
+    const toDeg = v => (v * 180) / Math.PI;
+    const dLon = toRad(lon2 - lon1);
+    const y = Math.sin(dLon) * Math.cos(toRad(lat2));
+    const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+        Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon);
+    return ((toDeg(Math.atan2(y, x)) % 360) + 360) % 360;
+}
+
+// ── CAT021 Decoder (Position, velocity, identity) ────────────────────────────
+function decodeCat021(data, stationLat = null, stationLon = null) {
     try {
-        if (!data || data.length < 8) return null;
+        if (!data || data.length < 4) return null;
         if (data[0] !== 21) return null; // Hanya proses ASTERIX CAT 021
 
         const totalLength = (data[1] << 8) | data[2];
         if (data.length < totalLength || totalLength < 4) return null;
 
-        // 1. Baca FSPEC dari record pertama untuk mendapatkan offset SAC & SIC yang benar
-        let fspecLen = 0;
         let offset = 3;
-        while (offset < data.length) {
-            let f = data[offset];
-            fspecLen++;
-            offset++;
-            if ((f & 0x01) === 0) break; // End of FSPEC (bit FX = 0)
-            if (fspecLen > 7) break;     // Safety limit
+        const fspec = [];
+        while (offset < totalLength) {
+            const byte = data[offset++];
+            fspec.push(byte);
+            if ((byte & 0x01) === 0) break;
+            if (fspec.length > 6) break;
         }
 
-        let sac = 0, sic = 0;
-        // Data Source ID (SAC/SIC) ada jika bit pertama dari FSPEC byte 1 adalah 1 (0x80)
-        if (data[3] & 0x80) {
-            sac = data[3 + fspecLen];
-            sic = data[3 + fspecLen + 1];
-        }
+        const items = [];
+        fspec.forEach((byte, byteIndex) => {
+            const names = CAT021_ITEMS[byteIndex] || [];
+            names.forEach((name, bitIndex) => {
+                if (byte & (0x80 >> bitIndex)) items.push(name);
+            });
+        });
 
-        // 2. Heuristic sederhana untuk menghitung target unik (ICAO Address Indonesia: 8Axxxx)
-        // Karena struktur ASTERIX dinamis, kita lakukan scanning byte yang aman
-        let targets = new Set();
-        for (let i = 4; i < totalLength - 2; i++) {
-            if (data[i] === 0x8A) {
-                // Kemungkinan besar ICAO Address wilayah Indonesia
-                let hex = (data[i].toString(16) + 
-                           data[i+1].toString(16).padStart(2, '0') + 
-                           data[i+2].toString(16).padStart(2, '0')).toUpperCase();
-                targets.add(hex);
+        const target = {
+            id: '',
+            icao: null,
+            callsign: '',
+            sac: null,
+            sic: null,
+            squawk: '—',
+            track_number: null,
+            time_of_day: null,
+            lat: null,
+            lon: null,
+            alt: null,
+            fl: null,
+            speed: null,
+            ground_speed_kt: null,
+            heading: null,
+            track_angle: null,
+            magnetic_heading: null,
+            range_nm: null,
+            azimuth_deg: null,
+            source_type: 'adsb',
+            last_seen: Date.now()
+        };
+
+        for (const item of items) {
+            if (offset >= totalLength) break;
+            try {
+                switch (item) {
+                    case '010':
+                        if (offset + 2 <= totalLength) {
+                            target.sac = data[offset];
+                            target.sic = data[offset + 1];
+                        }
+                        offset += 2;
+                        break;
+                    case '040': {
+                        let ext = true;
+                        while (ext && offset < totalLength) ext = (data[offset++] & 0x01) !== 0;
+                        break;
+                    }
+                    case '161':
+                        if (offset + 2 <= totalLength) {
+                            target.track_number = (data[offset] << 8) | data[offset + 1];
+                        }
+                        offset += 2;
+                        break;
+                    case '015':
+                        offset += 1;
+                        break;
+                    case '071':
+                        if (offset + 3 <= totalLength) {
+                            const raw = (data[offset] << 16) | (data[offset + 1] << 8) | data[offset + 2];
+                            target.time_of_day = Number((raw / 128).toFixed(3));
+                        }
+                        offset += 3;
+                        break;
+                    case '130':
+                        if (offset + 6 <= totalLength) {
+                            const latRaw = readSigned24(data, offset);
+                            const lonRaw = readSigned24(data, offset + 3);
+                            target.lat = Number((latRaw * 180 / 8388608).toFixed(6));
+                            target.lon = Number((lonRaw * 180 / 8388608).toFixed(6));
+                        }
+                        offset += 6;
+                        break;
+                    case '131':
+                        if (offset + 8 <= totalLength) {
+                            const latRaw = data.readInt32BE(offset);
+                            const lonRaw = data.readInt32BE(offset + 4);
+                            target.lat = Number((latRaw * 180 / 1073741824).toFixed(6));
+                            target.lon = Number((lonRaw * 180 / 1073741824).toFixed(6));
+                        }
+                        offset += 8;
+                        break;
+                    case '072':
+                    case '073':
+                    case '075':
+                    case '077':
+                        offset += 3;
+                        break;
+                    case '074':
+                    case '076':
+                        offset += 4;
+                        break;
+                    case '150':
+                    case '151':
+                        offset += 2;
+                        break;
+                    case '080':
+                        if (offset + 3 <= totalLength) {
+                            target.icao = ((data[offset] << 16) | (data[offset + 1] << 8) | data[offset + 2])
+                                .toString(16).toUpperCase().padStart(6, '0');
+                        }
+                        offset += 3;
+                        break;
+                    case '140':
+                        if (offset + 2 <= totalLength) {
+                            const raw = data.readInt16BE(offset);
+                            target.alt = Number((raw * 6.25).toFixed(0));
+                        }
+                        offset += 2;
+                        break;
+                    case '090': {
+                        let ext = true;
+                        while (ext && offset < totalLength) ext = (data[offset++] & 0x01) !== 0;
+                        break;
+                    }
+                    case '210':
+                        offset += 1;
+                        break;
+                    case '070':
+                        if (offset + 2 <= totalLength) {
+                            const m3aRaw = (data[offset] << 8) | data[offset + 1];
+                            const a = (m3aRaw >> 9) & 0x07;
+                            const b = (m3aRaw >> 6) & 0x07;
+                            const c = (m3aRaw >> 3) & 0x07;
+                            const d = m3aRaw & 0x07;
+                            target.squawk = `${a}${b}${c}${d}`;
+                        }
+                        offset += 2;
+                        break;
+                    case '230':
+                        offset += 2;
+                        break;
+                    case '145':
+                        if (offset + 2 <= totalLength) {
+                            const raw = data.readInt16BE(offset);
+                            target.fl = Number((raw * 0.25).toFixed(0));
+                            target.alt = Math.round(target.fl * 100);
+                        }
+                        offset += 2;
+                        break;
+                    case '152':
+                        if (offset + 2 <= totalLength) {
+                            target.magnetic_heading = Number((data.readUInt16BE(offset) * 360 / 65536).toFixed(1));
+                        }
+                        offset += 2;
+                        break;
+                    case '200':
+                        offset += 1;
+                        break;
+                    case '155':
+                    case '157':
+                        offset += 2;
+                        break;
+                    case '160':
+                        if (offset + 4 <= totalLength) {
+                            const gsRaw = data.readUInt16BE(offset);
+                            const hdgRaw = data.readUInt16BE(offset + 2);
+                            target.ground_speed_kt = Number((gsRaw * (3600 / 16384)).toFixed(1));
+                            target.speed = target.ground_speed_kt;
+                            target.track_angle = Number((hdgRaw * 360 / 65536).toFixed(1));
+                            target.heading = target.track_angle;
+                        }
+                        offset += 4;
+                        break;
+                    case '165':
+                        offset += 2;
+                        break;
+                    case '170':
+                        if (offset + 6 <= totalLength) {
+                            target.callsign = decode6BitString(data.subarray(offset, offset + 6));
+                        }
+                        offset += 6;
+                        break;
+                    default:
+                        // Item setelah 170 tidak diperlukan untuk track display.
+                        // Hentikan loop agar offset tidak bergeser salah.
+                        offset = totalLength;
+                        break;
+                }
+            } catch (itemError) {
+                break;
             }
         }
 
-        return { 
-            sac, 
-            sic,
-            targets: Array.from(targets)
+        if (!target.heading && target.magnetic_heading !== null) {
+            target.heading = target.magnetic_heading;
+            target.track_angle = target.magnetic_heading;
+        }
+        target.id = target.icao || target.callsign || (target.squawk !== '—' ? `SQ${target.squawk}` : '');
+        if (Number.isFinite(Number(stationLat)) && Number.isFinite(Number(stationLon)) &&
+            target.lat !== null && target.lon !== null) {
+            target.range_nm = Number(distanceNm(stationLat, stationLon, target.lat, target.lon).toFixed(2));
+            target.azimuth_deg = Number(bearingDeg(stationLat, stationLon, target.lat, target.lon).toFixed(1));
+        }
+
+        return {
+            sac: target.sac ?? 0,
+            sic: target.sic ?? 0,
+            targets: target.id ? [target] : []
         };
     } catch (e) {
         return null;
@@ -131,7 +362,7 @@ class AsterixAdsbParser extends BaseParser {
         if (!rawData || rawData.length === 0) return null;
 
         // Decode minimal untuk cek SAC/SIC
-        const decoded = decodeCat021(rawData);
+        const decoded = decodeCat021(rawData, this._lat, this._lon);
         if (!decoded) return null;
 
         // Filter: hanya proses kalau SAC/SIC cocok dengan station ini
@@ -153,7 +384,8 @@ class AsterixAdsbParser extends BaseParser {
             last_cat021:     new Date().toISOString(),
             data_source:     'asterix_cat021',
             target_count:    decoded.targets.length,
-            targets:         decoded.targets
+            targets:         decoded.targets,
+            targets_detail:  decoded.targets
         };
 
         return this._buildResult();
@@ -181,7 +413,10 @@ class AsterixAdsbParser extends BaseParser {
                 lat:             this._lastData ? String(this._lastData.lat) : String(this._lat),
                 lon:             this._lastData ? String(this._lastData.lon) : String(this._lon),
                 target_count:    this._lastData ? String(this._lastData.target_count) : '0',
-                targets_list:    this._lastData ? this._lastData.targets.join(', ') : '',
+                targets_list:    this._lastData
+                    ? this._lastData.targets.map(t => t.id || t.icao || t.callsign || 'UNKNOWN').join(', ')
+                    : '',
+                targets_detail:  this._lastData ? this._lastData.targets : [],
                 last_cat021:     this._lastData ? this._lastData.last_cat021 : '—',
                 data_source:     'asterix_cat021',
             },
