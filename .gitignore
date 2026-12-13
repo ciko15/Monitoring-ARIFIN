@@ -41,6 +41,8 @@ pm2env.txt
 pm2_*.txt
 # Database runtime (SQLite) tidak perlu masuk repo
 db/*.db
+# Konfigurasi OID Switch Audit (per-site, diedit lewat aplikasi)
+db/switch_audit_oids.json
 # File backup editor
 *.bak
 *.bak-*

@@ -72,10 +72,13 @@ function computeSwitchAudit(host, currentData) {
     let countErrorElevated = 0;
     let totalInBps = 0;
     let totalOutBps = 0;
+    let hasCritical = false;
+    let hasWarning = false;
 
     const nextInterfaceMap = new Map();
 
     const rawInterfaces = Array.isArray(currentData.interfaces) ? currentData.interfaces : [];
+    const extraInterfaceOids = Array.isArray(currentData.extraInterfaceOids) ? currentData.extraInterfaceOids : [];
 
     for (const iface of rawInterfaces) {
         const idx = String(iface.index);
@@ -92,6 +95,61 @@ function computeSwitchAudit(host, currentData) {
         const inDisc = Number(iface.inDiscards) || 0;
         const outDisc = Number(iface.outDiscards) || 0;
 
+        // OID tambahan (counter paket, CRC/alignment, dll.)
+        const extraCurrent = {};
+        const extraDerived = {};
+        const extraName = iface.name || `Port ${idx}`;
+        for (const meta of extraInterfaceOids) {
+            const raw = iface[meta.key];
+            if (raw === undefined || raw === null || raw === '') continue;
+
+            const current = Number(raw);
+            if (!Number.isFinite(current)) continue;
+
+            extraCurrent[meta.key] = current;
+            const prevValue = prevIface && prevIface.extra ? prevIface.extra[meta.key] : undefined;
+
+            let delta = 0;
+            if (!isFirstPoll && prevValue !== undefined) {
+                delta = current - prevValue;
+                // Counter reset / wrap: anggap nilai sekarang sebagai delta.
+                if (delta < 0) delta = current;
+            }
+
+            const pps = (intervalSec && delta >= 0)
+                ? Math.round((delta / intervalSec) * 1000) / 1000
+                : null;
+
+            extraDerived[meta.key] = current;
+            extraDerived[`${meta.key}_delta`] = delta;
+            extraDerived[`${meta.key}_pps`] = pps;
+
+            if (!isFirstPoll && delta > 0) {
+                const label = meta.label || meta.key;
+                const unit = meta.unit ? ` ${meta.unit}` : '';
+                const warning = meta.warning !== null && meta.warning !== undefined ? Number(meta.warning) : null;
+                const critical = meta.critical !== null && meta.critical !== undefined ? Number(meta.critical) : null;
+
+                if (critical !== null && delta >= critical) {
+                    hasCritical = true;
+                    findings.push({
+                        severity: 'critical',
+                        component: extraName,
+                        issue: `${label} melonjak (+${delta}${unit}/interval)`,
+                        detail: `Nilai ${label} pada ${extraName} melewati ambang kritis (${critical}). Periksa kabel/SFP/interferensi.`
+                    });
+                } else if (warning !== null && delta >= warning) {
+                    hasWarning = true;
+                    findings.push({
+                        severity: 'warning',
+                        component: extraName,
+                        issue: `${label} meningkat (+${delta}${unit}/interval)`,
+                        detail: `Nilai ${label} pada ${extraName} melewati ambang peringatan (${warning}).`
+                    });
+                }
+            }
+        }
+
         // Simpan state sekarang untuk snapshot selanjutnya
         nextInterfaceMap.set(idx, {
             inOctets: inOct,
@@ -100,7 +158,8 @@ function computeSwitchAudit(host, currentData) {
             outErrors: outErr,
             inDiscards: inDisc,
             outDiscards: outDisc,
-            operStatus
+            operStatus,
+            extra: extraCurrent
         });
 
         // 1. Kalkulasi BPS
@@ -186,6 +245,7 @@ function computeSwitchAudit(host, currentData) {
         }
 
         auditedInterfaces.push({
+            ...extraDerived,
             index: idx,
             name: ifName,
             adminStatus,
@@ -219,9 +279,6 @@ function computeSwitchAudit(host, currentData) {
     const cpuUsage = Number.isFinite(Number(currentData.cpuUsage)) ? Number(currentData.cpuUsage) : null;
     const ramUsage = Number.isFinite(Number(currentData.ramUsagePct)) ? Number(currentData.ramUsagePct) : null;
     const tempC = Number.isFinite(Number(currentData.temperatureC)) ? Number(currentData.temperatureC) : null;
-
-    let hasCritical = false;
-    let hasWarning = false;
 
     // Evaluasi Ping / Konektivitas
     if (currentData.connectivity === 'Disconnected') {
@@ -329,6 +386,38 @@ function computeSwitchAudit(host, currentData) {
         }
     }
 
+    // Evaluasi OID custom level perangkat (vendor-specific)
+    const customMetrics = Array.isArray(currentData.customMetrics) ? currentData.customMetrics : [];
+    for (const metric of customMetrics) {
+        if (metric.value === null || metric.value === undefined || metric.value === '') continue;
+
+        const value = Number(metric.value);
+        if (!Number.isFinite(value)) continue;
+
+        const label = metric.label || metric.key;
+        const unit = metric.unit ? ` ${metric.unit}` : '';
+        const warning = metric.warning !== null && metric.warning !== undefined ? Number(metric.warning) : null;
+        const critical = metric.critical !== null && metric.critical !== undefined ? Number(metric.critical) : null;
+
+        if (critical !== null && value >= critical) {
+            hasCritical = true;
+            findings.push({
+                severity: 'critical',
+                component: label,
+                issue: `${label} kritis (${value}${unit})`,
+                detail: `Nilai melewati ambang kritis ${critical}.`
+            });
+        } else if (warning !== null && value >= warning) {
+            hasWarning = true;
+            findings.push({
+                severity: 'warning',
+                component: label,
+                issue: `${label} peringatan (${value}${unit})`,
+                detail: `Nilai melewati ambang peringatan ${warning}.`
+            });
+        }
+    }
+
     if (countErrorElevated > 0 || countFlapping > 0) {
         hasWarning = true;
     }
@@ -365,6 +454,10 @@ function computeSwitchAudit(host, currentData) {
         interfaces: auditedInterfaces,
         findings,
         hardware_health: currentData.hardwareHealth || null,
+        extra_metrics: {
+            interface_oids: extraInterfaceOids,
+            custom: customMetrics
+        },
         evaluated_at: new Date().toISOString()
     };
 }

@@ -1819,6 +1819,18 @@ class NetworkListenerService {
         const port = parseInt(snmp_port) || 161;
         const version = snmp_version || '2c';
 
+        // OID tambahan per-source (opsional) dapat diberikan lewat extra_config.switchAuditOids.
+        let extraConfig = null;
+        if (source.extra_config) {
+            try {
+                extraConfig = typeof source.extra_config === 'string'
+                    ? JSON.parse(source.extra_config)
+                    : source.extra_config;
+            } catch (extraErr) {
+                console.warn(`[SNMP System] extra_config tidak valid untuk ${name}: ${extraErr.message}`);
+            }
+        }
+
         const parserFile = source.parsing_id === 'snmp_network_basic' ? 'snmp_network_basic' : 'snmp_system';
         const { pollSNMP } = require(`../parsers/${parserFile}`);
 
@@ -1842,7 +1854,7 @@ class NetworkListenerService {
                         }
                     }
                 } catch (limErr) { }
-                const result = await pollSNMP(ip_address, comm, { port, version, limits: limitsMap });
+                const result = await pollSNMP(ip_address, comm, { port, version, limits: limitsMap, extraConfig });
                 const logLine = `[SNMP System] ${name}: status=${result.status} cpu=${result.data.cpu_usage} ram=${result.data.ram_usage_pct} disk=${result.data.disk_usage_pct} err=${result.error || 'none'}`;
                 if (String(result.status || '').toLowerCase() === 'disconnect') {
                     this._logThrottled('log', `snmp-system:disconnect:${id}`, logLine);

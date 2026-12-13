@@ -163,7 +163,6 @@
       </div>
     </div>
   </div>
-  </div>
 
   <!-- Add Data Source Overlay Modal -->
   <div class="modal-overlay hidden" id="dataSourceOverlayModal">
@@ -1997,6 +1996,10 @@
                   <i class="fas fa-satellite-dish"></i>
                   <span>EMS / Broker</span>
                 </div>
+                <div class="config-nav-item" data-config="switch-audit-oid">
+                  <i class="fas fa-ethernet"></i>
+                  <span>Switch Audit OID</span>
+                </div>
               </div>
             </div>
 
@@ -2220,10 +2223,58 @@
                   </form>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
-      </section>
+
+              <!-- Switch Audit OID Tab -->
+              <div id="configSwitchAuditOidContent" class="config-content-item hidden">
+                <div class="card-header" style="border: none; padding-top: 0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+                  <h3><i class="fas fa-ethernet"></i> Switch Audit — OID Tambahan</h3>
+                  <div class="header-actions">
+                    <button class="btn btn-secondary" onclick="resetSwitchAuditOidConfig()"><i class="fas fa-rotate-left"></i> Default</button>
+                    <button class="btn btn-primary" onclick="saveSwitchAuditOidConfig()"><i class="fas fa-save"></i> Simpan</button>
+                  </div>
+                </div>
+
+                <p style="color: var(--text-muted); font-size: 0.85rem; margin: 4px 0 16px;">
+                  Tambahkan OID tanpa koding. OID interface dipetakan berdasarkan ifIndex; OID custom dibaca per perangkat
+                  (skalar/tabel). Threshold counter dihitung dari kenaikan per interval polling.
+                </p>
+
+                <div style="display: flex; align-items: center; justify-content: space-between; margin: 12px 0 8px;">
+                  <h4 style="margin:0; font-size:0.95rem;"><i class="fas fa-network-wired"></i> OID Interface (per port)</h4>
+                  <button class="btn btn-secondary btn-sm" onclick="addSwitchAuditOidRow('interface')"><i class="fas fa-plus"></i> Tambah</button>
+                </div>
+                <div class="premium-table-container" style="display:block; overflow-x:auto; max-height: 300px; overflow-y:auto;">
+                  <table class="premium-table">
+                    <thead><tr>
+                      <th>Aktif</th><th>Key</th><th>Label</th><th>OID</th><th>Tipe</th><th>Unit</th><th>Warning</th><th>Critical</th><th>Aksi</th>
+                    </tr></thead>
+                    <tbody id="switchAuditInterfaceOidRows"></tbody>
+                  </table>
+                </div>
+
+                <div style="display: flex; align-items: center; justify-content: space-between; margin: 18px 0 8px;">
+                  <h4 style="margin:0; font-size:0.95rem;"><i class="fas fa-microchip"></i> OID Custom / Vendor (per perangkat)</h4>
+                  <button class="btn btn-secondary btn-sm" onclick="addSwitchAuditOidRow('custom')"><i class="fas fa-plus"></i> Tambah</button>
+                </div>
+                <div class="premium-table-container" style="display:block; overflow-x:auto; max-height: 300px; overflow-y:auto;">
+                  <table class="premium-table">
+                    <thead><tr>
+                      <th>Aktif</th><th>Key</th><th>Label</th><th>OID</th><th>Tipe</th><th>Unit</th><th>Warning</th><th>Critical</th><th>Aksi</th>
+                    </tr></thead>
+                    <tbody id="switchAuditCustomOidRows"></tbody>
+                  </table>
+                </div>
+
+                <div style="margin-top: 20px; padding: 14px; border: 1px dashed var(--border-color); border-radius: 8px; background: rgba(0,212,255,0.04);">
+                  <h4 style="margin:0 0 8px; font-size:0.9rem;"><i class="fas fa-vial"></i> Test OID</h4>
+                  <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                    <select id="switchAuditTestSource" class="filter-select" style="min-width:220px;"></select>
+                    <input id="switchAuditTestOid" type="text" placeholder="1.3.6.1.2.1.31.1.1.1.7" style="flex:1; min-width:240px; padding:8px; border-radius:6px; border:1px solid var(--border-color); background: var(--bg-primary); color: var(--text-primary);">
+                    <button class="btn btn-secondary btn-sm" onclick="testSwitchAuditOid()"><i class="fas fa-play"></i> Test</button>
+                  </div>
+                  <pre id="switchAuditTestResult" style="margin:10px 0 0; max-height: 180px; overflow:auto; font-size:0.8rem; color: var(--text-muted); white-space: pre-wrap;"></pre>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -2352,13 +2403,14 @@
   <script src="enhancements.js?v=53"></script>
   <!-- Modul Audit Peralatan Navigasi / Surveillance / Switch / Server -->
   <script src="audit/radar_audit.js?v=28"></script>
-  <script src="audit/switch_audit.js?v=6"></script>
+  <script src="audit/switch_audit.js?v=7"></script>
   <script src="audit/server_audit.js?v=58"></script>
   <script src="cabang-app.js?v=7"></script>
   <script src="snmp-tools.js"></script>
 
   <script src="template-app.js"></script>
   <script src="configure-app.js?v=4"></script>
+  <script src="switch-audit-config.js?v=1"></script>
 
 </body>
 

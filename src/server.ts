@@ -2058,6 +2058,86 @@ const app = new Elysia()
             }, { beforeHandle: authorize(['superadmin', 'admin']) })
     )
 
+    // --- SWITCH AUDIT OID CONFIG ROUTES ---
+    .group('/api/switch-audit', (app) =>
+        app
+            .get('/config', async () => {
+                const { getSwitchAuditConfig, getDefaultSwitchAuditConfig } = require('./config/switch_audit_oids');
+                return {
+                    success: true,
+                    effective: await getSwitchAuditConfig(),
+                    defaults: getDefaultSwitchAuditConfig()
+                };
+            }, { beforeHandle: authorize(['superadmin', 'admin', 'user_pusat']) })
+            .put('/config', async ({ body, set }) => {
+                try {
+                    const { saveSwitchAuditConfig } = require('./config/switch_audit_oids');
+                    const saved = await saveSwitchAuditConfig(body as any);
+                    return { success: true, message: 'Konfigurasi OID Switch Audit disimpan', data: saved };
+                } catch (err: any) {
+                    set.status = 400;
+                    return { success: false, error: err.message };
+                }
+            }, { beforeHandle: authorize(['superadmin', 'admin', 'user_pusat']) })
+            .delete('/config', async () => {
+                const { resetSwitchAuditConfig } = require('./config/switch_audit_oids');
+                return { success: true, message: 'Konfigurasi OID dikembalikan ke default', data: await resetSwitchAuditConfig() };
+            }, { beforeHandle: authorize(['superadmin', 'admin', 'user_pusat']) })
+            .post('/test-oid', async ({ body, set }) => {
+                const { source_id, oid } = (body || {}) as any;
+                const allAuths = await db.getAllOtentication();
+                const src = (allAuths || []).find((s: any) => String(s.id) === String(source_id));
+                if (!src) {
+                    set.status = 404;
+                    return { success: false, error: 'Data source tidak ditemukan' };
+                }
+
+                const cleanOid = String(oid || '').replace(/^\./, '');
+                if (!/^\d+(\.\d+)+$/.test(cleanOid)) {
+                    set.status = 400;
+                    return { success: false, error: 'OID tidak valid (harus angka bertitik)' };
+                }
+
+                const snmp = require('snmp-native');
+                const snmpVersion = String(src.snmp_version || '2c').toLowerCase().replace(/^v/, '') === '1'
+                    ? snmp.Versions.SNMPv1
+                    : snmp.Versions.SNMPv2c;
+
+                return new Promise((resolve) => {
+                    const session = new snmp.Session({
+                        host: src.ip_address,
+                        port: parseInt(src.snmp_port, 10) || 161,
+                        community: src.community || 'public',
+                        version: snmpVersion,
+                        timeouts: [4000]
+                    });
+
+                    session.getSubtree({
+                        oid: cleanOid.split('.').map(Number),
+                        combinedTimeout: 5000
+                    }, (err: any, vbs: any[]) => {
+                        try { session.close(); } catch (_) { }
+
+                        if (err) {
+                            set.status = 502;
+                            resolve({ success: false, error: err.message });
+                            return;
+                        }
+
+                        resolve({
+                            success: true,
+                            count: vbs ? vbs.length : 0,
+                            values: (vbs || []).slice(0, 20).map((vb: any) => ({
+                                oid: Array.isArray(vb.oid) ? vb.oid.join('.') : String(vb.oid),
+                                value: String(vb.value),
+                                type: vb.type
+                            }))
+                        });
+                    });
+                });
+            }, { beforeHandle: authorize(['superadmin', 'admin', 'user_pusat']) })
+    )
+
     // --- UTILS ROUTES ---
 
     .group('/api/utils', (app) => {

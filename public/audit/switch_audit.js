@@ -346,6 +346,15 @@
                 out_discards: p.out_discards ?? p.outDiscards,
                 in_errors_delta: p.in_errors_delta ?? p.deltaErrors ?? 0,
                 out_errors_delta: p.out_errors_delta ?? 0,
+                // Metrik OID tambahan (counter paket & error fisik)
+                in_pkts: p.inUcastPkts ?? p.in_pkts,
+                out_pkts: p.outUcastPkts ?? p.out_pkts,
+                in_pkts_pps: p.inUcastPkts_pps ?? p.in_pkts_pps,
+                out_pkts_pps: p.outUcastPkts_pps ?? p.out_pkts_pps,
+                crc_errors: p.crcErrors ?? p.crc_errors,
+                crc_errors_delta: p.crcErrors_delta ?? p.crc_errors_delta,
+                align_errors: p.alignErrors ?? p.align_errors,
+                align_errors_delta: p.alignErrors_delta ?? p.align_errors_delta,
                 is_flapping: !!p.is_flapping || !!p.isFlapping,
                 last_change: p.last_change || (p.lastChangeTicks ? `${p.lastChangeTicks} ticks` : '—'),
                 description: p.description || p.rawName || p.name
@@ -766,12 +775,14 @@
                         <div style="font-size: 11px; color: #94a3b8; font-weight: 700;">Laju Inbound (RX)</div>
                         <div style="font-size: 17px; font-weight: 800; color: #10b981; margin-top: 4px;">${inBpsStr}</div>
                         <div style="font-size: 10.5px; color: #64748b; margin-top: 4px;">Total Octets: ${formatNumber(port.in_octets)}</div>
+                        <div style="font-size: 10.5px; color: #64748b; margin-top: 2px;">Paket: ${port.in_pkts_pps !== null && port.in_pkts_pps !== undefined ? `${formatNumber(port.in_pkts_pps)} pkt/s` : '—'} · Total ${port.in_pkts !== undefined ? formatNumber(port.in_pkts) : '—'}</div>
                     </div>
 
                     <div style="background: #040812; padding: 12px; border-radius: 8px; border: 1px solid #1e293b;">
                         <div style="font-size: 11px; color: #94a3b8; font-weight: 700;">Laju Outbound (TX)</div>
                         <div style="font-size: 17px; font-weight: 800; color: #38bdf8; margin-top: 4px;">${outBpsStr}</div>
                         <div style="font-size: 10.5px; color: #64748b; margin-top: 4px;">Total Octets: ${formatNumber(port.out_octets)}</div>
+                        <div style="font-size: 10.5px; color: #64748b; margin-top: 2px;">Paket: ${port.out_pkts_pps !== null && port.out_pkts_pps !== undefined ? `${formatNumber(port.out_pkts_pps)} pkt/s` : '—'} · Total ${port.out_pkts !== undefined ? formatNumber(port.out_pkts) : '—'}</div>
                     </div>
 
                     <div style="background: #040812; padding: 12px; border-radius: 8px; border: 1px solid #1e293b;">
@@ -789,6 +800,17 @@
                             Total Discards: In (${formatNumber(port.in_discards)}) / Out (${formatNumber(port.out_discards)})
                         </div>
                     </div>
+
+                    ${(port.crc_errors !== undefined || port.align_errors !== undefined) ? `
+                    <div style="background: #040812; padding: 12px; border-radius: 8px; border: 1px solid #1e293b;">
+                        <div style="font-size: 11px; color: #94a3b8; font-weight: 700;">CRC / Alignment (Delta)</div>
+                        <div style="font-size: 15px; font-weight: 800; color: ${((port.crc_errors_delta || 0) + (port.align_errors_delta || 0)) > 0 ? '#ef4444' : '#e2e8f0'}; margin-top: 4px;">
+                            CRC: +${port.crc_errors_delta || 0} | Align: +${port.align_errors_delta || 0}
+                        </div>
+                        <div style="font-size: 10.5px; color: #64748b; margin-top: 4px;">
+                            Total CRC: ${port.crc_errors !== undefined ? formatNumber(port.crc_errors) : '—'} | Total Align: ${port.align_errors !== undefined ? formatNumber(port.align_errors) : '—'}
+                        </div>
+                    </div>` : ''}
                 </div>
 
                 <div style="margin-top: 10px; font-size: 11px; color: #64748b; display: flex; justify-content: space-between;">
@@ -948,6 +970,47 @@
         `;
     }
 
+    function escapeHtml(value) {
+        return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+    }
+
+    /**
+     * Render metrik OID custom/vendor (jika dikonfigurasi).
+     */
+    function renderCustomMetrics(extraMetrics) {
+        const custom = extraMetrics && Array.isArray(extraMetrics.custom)
+            ? extraMetrics.custom.filter(m => m && m.value !== null && m.value !== undefined)
+            : [];
+        if (custom.length === 0) return '';
+
+        return `
+            <div style="background: #091322; border: 1px solid #1e293b; border-radius: 12px; padding: 16px; margin-bottom: 20px;">
+                <div style="font-size: 13px; font-weight: 700; color: #f1f5f9; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+                    <i class="fas fa-microchip" style="color: #00d4ff;"></i> Custom OID Metrics
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px;">
+                    ${custom.map(metric => {
+                        const value = Number(metric.value);
+                        const warn = metric.warning !== null && metric.warning !== undefined ? Number(metric.warning) : null;
+                        const crit = metric.critical !== null && metric.critical !== undefined ? Number(metric.critical) : null;
+                        const color = crit !== null && value >= crit ? '#ef4444' : (warn !== null && value >= warn ? '#eab308' : '#10b981');
+                        return `
+                            <div style="background: #040812; border: 1px solid #1e293b; border-radius: 8px; padding: 10px;">
+                                <div style="font-size: 10.5px; color: #94a3b8; font-weight: 700;">${escapeHtml(metric.label || metric.key)}</div>
+                                <div style="font-size: 16px; font-weight: 800; color: ${color}; margin-top: 2px;">
+                                    ${escapeHtml(metric.value)}${metric.unit ? ' ' + escapeHtml(metric.unit) : ''}
+                                </div>
+                                <div style="font-size: 9.5px; color: #64748b; margin-top: 2px; font-family: monospace;">${escapeHtml(metric.oid || '')}</div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            </div>
+        `;
+    }
+
     /**
      * Render seluruh isi halaman audit switch
      */
@@ -1003,6 +1066,9 @@
             </div>
             <div id="switchAuditHwBlock">
                 ${renderAlcatelHardware(auditData.hardware_status || auditData.hardware_health)}
+            </div>
+            <div id="switchAuditCustomBlock">
+                ${renderCustomMetrics(auditData.extra_metrics)}
             </div>
         `;
     }

@@ -87,6 +87,18 @@ function normalizeSnmpOptions(options = {}) {
     };
 }
 
+function oidToArray(oid) {
+    const clean = String(oid || '').replace(/^\./, '');
+    if (!/^\d+(\.\d+)+$/.test(clean)) return null;
+    return clean.split('.').map(n => parseInt(n, 10));
+}
+
+function chunkArray(items, size) {
+    const out = [];
+    for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+    return out;
+}
+
 function createSession(host, community, options = {}) {
     const snmpOptions = normalizeSnmpOptions(options);
     return new snmp.Session({
@@ -336,6 +348,19 @@ async function pollSNMP(host, community = 'public', options = {}) {
         const sysObjectIdText = Array.isArray(sysObjectID) ? sysObjectID.join('.') : String(sysObjectID || '');
         const isAlcatelSwitch = sysObjectIdText.startsWith('1.3.6.1.4.1.6486.');
 
+        // Konfigurasi OID tambahan (dapat diubah dari aplikasi / extra_config per source)
+        let oidConfig = { interfaceOids: [], customOids: [], thresholds: {} };
+        try {
+            const { getEffectiveOidConfig } = require('../config/switch_audit_oids');
+            oidConfig = await getEffectiveOidConfig(options.extraConfig);
+        } catch (oidCfgErr) {
+            console.warn('[SNMP Network] Gagal memuat konfigurasi OID Switch Audit:', oidCfgErr.message);
+        }
+        const activeInterfaceOids = (oidConfig.interfaceOids || [])
+            .filter(entry => entry.enabled !== false && oidToArray(entry.oid));
+        const activeCustomOids = (oidConfig.customOids || [])
+            .filter(entry => entry.enabled !== false && oidToArray(entry.oid));
+
         // 2. Ambil tabel interface dan metrik dalam batch teratur
         // PENTING: Jangan menjalankan 22 walk sekaligus dalam 1 Promise.all karena socket UDP switch
         // akan mengalami buffer overrun / packet drop, yang mengakibatkan tabel interface kosong (hilang).
@@ -393,6 +418,19 @@ async function pollSNMP(host, community = 'public', options = {}) {
             isAlcatelSwitch ? snmpWalkSafe(session, OID.alcatelMem, 3000) : Promise.resolve([])
         ]);
 
+        // Batch E: OID tambahan (counter paket, CRC/alignment, custom vendor).
+        // Dibatasi 4 walk per batch agar buffer UDP switch tidak overload.
+        const extraWalkMap = {};
+        const customWalkMap = {};
+        for (const group of chunkArray(activeInterfaceOids, 4)) {
+            const results = await Promise.all(group.map(entry => snmpWalkSafe(session, oidToArray(entry.oid), 4000)));
+            group.forEach((entry, i) => { extraWalkMap[entry.key] = results[i] || []; });
+        }
+        for (const group of chunkArray(activeCustomOids, 4)) {
+            const results = await Promise.all(group.map(entry => snmpWalkSafe(session, oidToArray(entry.oid), 4000)));
+            group.forEach((entry, i) => { customWalkMap[entry.key] = results[i] || []; });
+        }
+
         const descrMap = toIndexMap(ifDescrVbs);
         const ifNameMap = toIndexMap(ifNameVbs);
         const adminMap = toIndexMap(ifAdminVbs);
@@ -408,6 +446,11 @@ async function pollSNMP(host, community = 'public', options = {}) {
         const hcOutMap = toIndexMap(ifHCOutOctVbs);
         const speedMap = toIndexMap(ifHighSpeedVbs);
         const legacySpeedMap = toIndexMap(ifSpeedVbs);
+
+        const extraMaps = {};
+        for (const entry of activeInterfaceOids) {
+            extraMaps[entry.key] = toIndexMap(extraWalkMap[entry.key] || []);
+        }
 
         const interfaceIndexes = buildInterfaceIndexes(descrMap, ifNameMap, operMap, adminMap, inOctMap, outOctMap, hcInMap, hcOutMap);
 
@@ -429,7 +472,18 @@ async function pollSNMP(host, community = 'public', options = {}) {
             }
             const status = operStatusText(operStatus);
 
+            // Nilai OID tambahan (counter paket, CRC, dll.)
+            const extraValues = {};
+            for (const entry of activeInterfaceOids) {
+                const raw = extraMaps[entry.key] ? extraMaps[entry.key][idx] : undefined;
+                if (raw === undefined || raw === null) continue;
+                const value = entry.type === 'string' ? String(raw) : parseCounter(raw);
+                if (value === null || value === undefined) continue;
+                extraValues[entry.key] = value;
+            }
+
             return {
+                ...extraValues,
                 index: idx,
                 rawName,
                 name,
@@ -445,6 +499,36 @@ async function pollSNMP(host, community = 'public', options = {}) {
                 inOctets,
                 outOctets,
                 totalOctets: inOctets + outOctets,
+            };
+        });
+
+        const interfaceExtraMeta = activeInterfaceOids.map(entry => ({
+            key: entry.key,
+            label: entry.label,
+            unit: entry.unit,
+            type: entry.type,
+            warning: entry.warning,
+            critical: entry.critical,
+            category: entry.category
+        }));
+
+        const customMetrics = activeCustomOids.map(entry => {
+            const vbs = customWalkMap[entry.key] || [];
+            const rows = vbs.slice(0, 50).map(vb => ({
+                index: vb.oid && vb.oid.length ? vb.oid[vb.oid.length - 1] : null,
+                oid: Array.isArray(vb.oid) ? vb.oid.join('.') : '',
+                value: entry.type === 'string' ? String(vb.value) : parseCounter(vb.value)
+            }));
+            return {
+                key: entry.key,
+                label: entry.label,
+                oid: entry.oid,
+                type: entry.type,
+                unit: entry.unit,
+                warning: entry.warning,
+                critical: entry.critical,
+                value: rows.length > 0 ? rows[0].value : null,
+                rows
             };
         });
 
@@ -571,7 +655,9 @@ async function pollSNMP(host, community = 'public', options = {}) {
             ramUsagePct,
             temperatureC: tempInfo.hottest ? tempInfo.hottest.value_c : null,
             hardwareHealth,
-            connectivity: 'Connected'
+            connectivity: 'Connected',
+            extraInterfaceOids: interfaceExtraMeta,
+            customMetrics
         };
         const auditResult = computeSwitchAudit(host, auditPayload);
 
@@ -639,7 +725,8 @@ async function pollSNMP(host, community = 'public', options = {}) {
             disk_usage_pct: '—',
             // Data Audit Switch Terpadu
             health_score: auditResult.health_score,
-            audit_switch: auditResult
+            audit_switch: auditResult,
+            extra_metrics: auditResult.extra_metrics
         };
 
         if (activeInterfaces.length > 0 || interfaces.length > 0) {
@@ -710,7 +797,7 @@ async function pollSNMPWithTimeout(host, community = 'public', options = {}, tim
         options = {};
     }
 
-    const snmpOptions = normalizeSnmpOptions(options);
+    const snmpOptions = { ...options, ...normalizeSnmpOptions(options) };
     const effectiveTimeoutMs = Number(options && options.timeoutMs) || timeoutMs;
 
     return new Promise((resolve) => {

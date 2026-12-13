@@ -110,6 +110,7 @@ Sistem menggunakan **Hashed Passwords** (keamanan tinggi) dan **Session-based To
     - Gunakan fitur **"Pick from Map"** untuk menentukan lokasi spesifik sensor.
     - Secara default, lokasi sensor akan mengikuti lokasi alat induk.
 - **Limitation**: Mengatur nilai ambang batas (Threshold). Nilai ini yang menentukan kapan alat berubah status menjadi Warning atau Alarm.
+- **Switch Audit OID**: Menambah/mengubah OID counter paket, CRC/alignment, atau OID vendor langsung dari aplikasi (tanpa koding), lengkap dengan threshold dan tombol **Test OID**.
 - **Parsing**: Mengelola skrip pembaca data. Mendukung penambahan parser baru secara dinamis dengan mengunggah file skrip ke folder `src/parsers/`.
 
 ### 4. Network Tools (Analisis Jaringan)
