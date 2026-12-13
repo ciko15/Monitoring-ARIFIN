@@ -73,6 +73,21 @@ Format versi mengikuti SemVer: `major.minor.patch`.
   `100 / 100 (Normal)` karena `health_score` dari parser berupa string).
 - Uji regresi: `node test_switch_audit_postprocess.js` (19 pemeriksaan).
 
+### Switch Audit — OID Configurable
+
+- OID baru sebagai default: counter **unicast/multicast/broadcast** dan **CRC/alignment errors**,
+  sehingga laju paket dan error fisik terlihat di audit.
+- Menu **Configuration → Switch Audit OID** untuk menambah/mengubah/menonaktifkan OID,
+  mengatur threshold warning/critical, dan **Test OID** langsung dari aplikasi.
+- Konfigurasi lokal disimpan di `db/switch_audit_oids.json` (di-ignore git); default berada di
+  `src/config/switch_audit_oids.js`. Per-source override dapat lewat `extra_config.switchAuditOids`.
+- Audit engine menghitung **delta dan pps** per interval serta membuat findings otomatis
+  untuk lonjakan paket/CRC maupun OID custom vendor.
+- API baru: `GET/PUT/DELETE /api/switch-audit/config` dan `POST /api/switch-audit/test-oid`.
+- Audit UI menampilkan paket/s, total paket, CRC/alignment, dan **Custom OID Metrics**.
+- Perbaikan: `pollSNMPWithTimeout` tidak lagi membuang `limits`/`extraConfig`.
+- Uji: `node test_switch_audit_oids.js` (27) dan `node test_snmp_network_basic_oids.js` (10).
+
 ### Kompatibilitas Pusat
 
 - Aplikasi pusat minimal versi **v1.5.1** untuk membaca `targets_detail` ADS-B.
@@ -87,6 +102,7 @@ Format versi mengikuti SemVer: `major.minor.patch`.
 - `090d8f4` — fix(ils): polling Standby, pulihkan mode PASSIVE, dan penanda data stale
 - `cbec5c6` — chore(security): sanitasi kredensial di contoh env, dokumentasi, dan script dev
 - `ee6d1aa` — fix(switch-audit): pulihkan data audit nested setelah disconnect & perbaiki CSV health score
+- `306af5b` — feat(switch-audit): OID tambahan configurable via aplikasi + counter paket/CRC
 
 ## v1.0.0 — Baseline
 
