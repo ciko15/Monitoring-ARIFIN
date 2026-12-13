@@ -102,13 +102,22 @@ Format versi mengikuti SemVer: `major.minor.patch`.
   tombol bersihkan, dan auto-refresh.
 - Port `<1024` membutuhkan root/capability; gunakan port `>1024` bila aplikasi
   berjalan sebagai user biasa.
-- Uji: `node test_activity_log.js` (29) dan `node test_activity_listener_e2e.js` (4).
+- Event **baru** dipublikasikan ke pusat sebagai `equipment.activity.received`
+  (queue kategori alat) dan dapat dinonaktifkan via `ACTIVITY_PUBLISH_ENABLED=false`.
+- Kontrak payload + lokasi data `audit_switch` didokumentasikan di
+  `Dokumentasi/message-topology.md`.
+- Uji: `node test_activity_log.js` (29), `node test_activity_publish.js` (13),
+  dan `node test_activity_listener_e2e.js` (4).
 
 ### Kompatibilitas Pusat
 
 - Aplikasi pusat minimal versi **v1.5.1** untuk membaca `targets_detail` ADS-B.
 - Fusion multi-radar + ADS-B dan filter ADS-B tersedia di pusat mulai **v1.5.1**.
 - Kalman filter fusion tersedia di pusat mulai **v1.5.2**.
+- **Switch Audit:** data sudah dikirim di `equipment.telemetry.received.data.audit_switch`
+  (dan `extra_metrics`); pusat perlu komponen UI yang merender objek tersebut.
+- **Activity Log:** pusat perlu consumer untuk `equipment.activity.received` dan
+  tampilan filter `type`/`severity`/`source_ip`.
 
 ### Commit terkait
 
@@ -120,6 +129,7 @@ Format versi mengikuti SemVer: `major.minor.patch`.
 - `ee6d1aa` — fix(switch-audit): pulihkan data audit nested setelah disconnect & perbaiki CSV health score
 - `306af5b` — feat(switch-audit): OID tambahan configurable via aplikasi + counter paket/CRC
 - `93f0736` — feat(activity-log): SNMP trap + syslog listener, API, dan tab Activity Log
+- `8c48819` — feat(activity-log): publish event ke pusat + kontrak payload
 
 ## v1.0.0 — Baseline
 
