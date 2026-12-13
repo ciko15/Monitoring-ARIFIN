@@ -63,6 +63,16 @@ Format versi mengikuti SemVer: `major.minor.patch`.
 - Alur push/pull aman: `git pull --rebase`, jangan commit file runtime
   (`db/*.db`, `logs/`, dump PM2, `.env`), dan jangan `force push` ke branch bersama.
 
+### Switch Audit
+
+- Perbaikan pemulihan data `audit_switch` setelah perangkat sempat `Disconnect`:
+  `deepMerge` kini mengganti target non-objek (mis. `"—"`) dan konversi `"—"`
+  dilakukan rekursif sehingga struktur objek (`interfaces`, `findings`,
+  `hardware_health`) tetap utuh dan bisa pulih otomatis saat perangkat online.
+- CSV Switch Audit menampilkan **Health Score** yang benar (sebelumnya selalu
+  `100 / 100 (Normal)` karena `health_score` dari parser berupa string).
+- Uji regresi: `node test_switch_audit_postprocess.js` (19 pemeriksaan).
+
 ### Kompatibilitas Pusat
 
 - Aplikasi pusat minimal versi **v1.5.1** untuk membaca `targets_detail` ADS-B.
@@ -76,6 +86,7 @@ Format versi mengikuti SemVer: `major.minor.patch`.
 - `5543653` — feat(adsb): parse multi-record CAT021 per data block
 - `090d8f4` — fix(ils): polling Standby, pulihkan mode PASSIVE, dan penanda data stale
 - `cbec5c6` — chore(security): sanitasi kredensial di contoh env, dokumentasi, dan script dev
+- `ee6d1aa` — fix(switch-audit): pulihkan data audit nested setelah disconnect & perbaiki CSV health score
 
 ## v1.0.0 — Baseline
 
