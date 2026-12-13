@@ -88,6 +88,22 @@ Format versi mengikuti SemVer: `major.minor.patch`.
 - Perbaikan: `pollSNMPWithTimeout` tidak lagi membuang `limits`/`extraConfig`.
 - Uji: `node test_switch_audit_oids.js` (27) dan `node test_snmp_network_basic_oids.js` (10).
 
+### Activity Log (SNMP Trap & Syslog)
+
+- Listener **SNMP trap (UDP)** dan **syslog (UDP)**; aktif/nonaktif via `ACTIVITY_LISTENER_ENABLED`,
+  port diatur via `SNMP_TRAP_PORT` / `SYSLOG_PORT`.
+- Parser trap SNMP v1/v2 (`linkUp`, `linkDown`, `authenticationFailure`, enterprise)
+  dan syslog RFC 3164/5424, dengan severity PRI + eskalasi kata kunci.
+- Ring buffer **5000 event**, dedupe event identik 15 detik, persistensi di
+  `db/switch_activity_log.json` (di-ignore git).
+- Pemetaan IP pengirim ke source/equipment (refresh 60 detik).
+- API `GET/DELETE /api/switch-audit/events` dan status listener.
+- Tab **Activity Log** di Switch Audit: filter tipe/severity/sumber, detail event,
+  tombol bersihkan, dan auto-refresh.
+- Port `<1024` membutuhkan root/capability; gunakan port `>1024` bila aplikasi
+  berjalan sebagai user biasa.
+- Uji: `node test_activity_log.js` (29) dan `node test_activity_listener_e2e.js` (4).
+
 ### Kompatibilitas Pusat
 
 - Aplikasi pusat minimal versi **v1.5.1** untuk membaca `targets_detail` ADS-B.
@@ -103,6 +119,7 @@ Format versi mengikuti SemVer: `major.minor.patch`.
 - `cbec5c6` — chore(security): sanitasi kredensial di contoh env, dokumentasi, dan script dev
 - `ee6d1aa` — fix(switch-audit): pulihkan data audit nested setelah disconnect & perbaiki CSV health score
 - `306af5b` — feat(switch-audit): OID tambahan configurable via aplikasi + counter paket/CRC
+- `93f0736` — feat(activity-log): SNMP trap + syslog listener, API, dan tab Activity Log
 
 ## v1.0.0 — Baseline
 
