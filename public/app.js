@@ -2092,9 +2092,9 @@ async function loadAirports() {
               </div>
               <div style="background: rgba(0,0,0,0.2); padding: 15px; border-radius: 6px; border: 1px dashed var(--border-color);">
                 <h4 style="color: var(--text-primary); margin-bottom: 10px;"><i class="fas fa-lock" style="width: 20px;"></i> Solace AMQP Configuration</h4>
-                <p style="margin-bottom: 5px; font-size: 0.9rem;"><strong>Host:</strong> ${a.solaceHost || '<span style="color:var(--text-muted);">172.20.16.123 (Default)</span>'}</p>
-                <p style="margin-bottom: 5px; font-size: 0.9rem;"><strong>Username:</strong> ${a.solaceUsername || '<span style="color:var(--text-muted);">dce-warr (Default)</span>'}</p>
-                <p style="margin-bottom: 5px; font-size: 0.9rem;"><strong>Password:</strong> ${a.solacePassword ? '********' : '<span style="color:var(--text-muted);">dce-warr (Default)</span>'}</p>
+                <p style="margin-bottom: 5px; font-size: 0.9rem;"><strong>Host:</strong> ${a.solaceHost || '<span style="color:var(--text-muted);">Default (belum diatur)</span>'}</p>
+                <p style="margin-bottom: 5px; font-size: 0.9rem;"><strong>Username:</strong> ${a.solaceUsername || '<span style="color:var(--text-muted);">Default (belum diatur)</span>'}</p>
+                <p style="margin-bottom: 5px; font-size: 0.9rem;"><strong>Password:</strong> ${a.solacePassword ? '********' : '<span style="color:var(--text-muted);">Default (belum diatur)</span>'}</p>
               </div>
             </div>
           </div>

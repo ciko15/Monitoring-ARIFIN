@@ -1,5 +1,8 @@
 const fs = require('fs');
 const path = require('path');
+
+// Jangan hardcode API key. Isi via environment: RADAR_API_KEY=... node fix_final_one_equipment.js
+const RADAR_API_KEY = process.env.RADAR_API_KEY || 'CHANGE_ME';
 const authFile = path.join(__dirname, 'db', 'equipment_otentication_config.json');
 const uiFile = path.join(__dirname, 'db', 'equipment_config.json');
 
@@ -41,8 +44,8 @@ const combinedMappings = [
 ];
 
 const configs = [
-    { prefix: 'radar', name: 'Gedung Radar', cat: 'Radar', url: 'http://{ip}:{port}/radar?api_key=dse-denpasar-2026', map: combinedMappings },
-    { prefix: 'dvor', name: 'Gedung DVOR', cat: 'Navigation', url: 'http://{ip}:{port}/dvor?api_key=dse-denpasar-2026', map: combinedMappings }
+    { prefix: 'radar', name: 'Gedung Radar', cat: 'Radar', url: `http://{ip}:{port}/radar?api_key=${RADAR_API_KEY}`, map: combinedMappings },
+    { prefix: 'dvor', name: 'Gedung DVOR', cat: 'Navigation', url: `http://{ip}:{port}/dvor?api_key=${RADAR_API_KEY}`, map: combinedMappings }
 ];
 
 let idCounter = now;

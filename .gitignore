@@ -28,3 +28,19 @@ Sample pcap/
 
 tess ils llz mophien.ps1
 DOKUMENTASI_REVERSE_ENGINEERING_THALES_LLZ.md
+
+# === Keamanan & runtime lokal (jangan commit) ===
+# Contoh env tetap diizinkan, isi asli tidak.
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+pm2env.txt
+pm2_*.txt
+# Database runtime (SQLite) tidak perlu masuk repo
+db/*.db
+# File backup editor
+*.bak
+*.bak-*

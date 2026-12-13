@@ -1,7 +1,9 @@
 const snmp = require('snmp-native');
 
-const host = '192.168.100.1';
-const community = 'SURABAYA';
+// Jangan hardcode host/community. Isi via environment:
+//   SNMP_HOST=10.0.0.1 SNMP_COMMUNITY=xxxx node cek_snmpwalk.js
+const host = process.env.SNMP_HOST || '127.0.0.1';
+const community = process.env.SNMP_COMMUNITY || 'public';
 
 console.log(`\n======================================================`);
 console.log(`📡 SNMPWALK (snmp-native)`);

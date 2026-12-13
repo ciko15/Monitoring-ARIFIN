@@ -1,5 +1,8 @@
 const fs = require('fs');
 const path = require('path');
+
+// Jangan hardcode API key. Isi via environment: RADAR_API_KEY=... node setup_gedung_equipments.js
+const RADAR_API_KEY = process.env.RADAR_API_KEY || 'CHANGE_ME';
 const authFile = path.join(__dirname, 'db', 'equipment_otentication_config.json');
 let authData = [];
 try { authData = JSON.parse(fs.readFileSync(authFile, 'utf8')); } catch (e) {}
@@ -40,7 +43,7 @@ const equipments = [
         parsing_id: "universal_api", protocol: "tcp",
         sup_category: "Gedung Radar", poll_interval: 15, latitude: "", longitude: "",
         extra_config: JSON.stringify({
-            endpoint_url: "http://{ip}:{port}/radar?api_key=dse-denpasar-2026",
+            endpoint_url: `http://{ip}:{port}/radar?api_key=${RADAR_API_KEY}`,
             ...commonUrlOptions, mappings: createEnvMapping()
         })
     },
@@ -50,7 +53,7 @@ const equipments = [
         parsing_id: "universal_api", protocol: "tcp",
         sup_category: "Gedung Radar", poll_interval: 15, latitude: "", longitude: "",
         extra_config: JSON.stringify({
-            endpoint_url: "http://{ip}:{port}/radar?api_key=dse-denpasar-2026",
+            endpoint_url: `http://{ip}:{port}/radar?api_key=${RADAR_API_KEY}`,
             ...commonUrlOptions, mappings: createPmMapping()
         })
     },
@@ -61,7 +64,7 @@ const equipments = [
         parsing_id: "universal_api", protocol: "tcp",
         sup_category: "Gedung DVOR", poll_interval: 15, latitude: "", longitude: "",
         extra_config: JSON.stringify({
-            endpoint_url: "http://{ip}:{port}/dvor?api_key=dse-denpasar-2026",
+            endpoint_url: `http://{ip}:{port}/dvor?api_key=${RADAR_API_KEY}`,
             ...commonUrlOptions, mappings: createEnvMapping()
         })
     },
@@ -71,7 +74,7 @@ const equipments = [
         parsing_id: "universal_api", protocol: "tcp",
         sup_category: "Gedung DVOR", poll_interval: 15, latitude: "", longitude: "",
         extra_config: JSON.stringify({
-            endpoint_url: "http://{ip}:{port}/dvor?api_key=dse-denpasar-2026",
+            endpoint_url: `http://{ip}:{port}/dvor?api_key=${RADAR_API_KEY}`,
             ...commonUrlOptions, mappings: createPmMapping()
         })
     }

@@ -1,5 +1,8 @@
 const fs = require('fs');
 const path = require('path');
+
+// Jangan hardcode API key. Isi via environment: RADAR_API_KEY=... node final_fix.js
+const RADAR_API_KEY = process.env.RADAR_API_KEY || 'CHANGE_ME';
 const authFile = path.join(__dirname, 'db', 'equipment_otentication_config.json');
 const uiFile = path.join(__dirname, 'db', 'equipment_config.json');
 
@@ -38,10 +41,10 @@ const createPmMapping = () => [
 ];
 
 const configs = [
-    { prefix: 'radar_env', name: 'Sensor Suhu', cat: 'Gedung Radar', url: 'http://{ip}:{port}/radar?api_key=dse-denpasar-2026', map: createEnvMapping() },
-    { prefix: 'radar_pm', name: 'Power Meter', cat: 'Gedung Radar', url: 'http://{ip}:{port}/radar?api_key=dse-denpasar-2026', map: createPmMapping() },
-    { prefix: 'dvor_env', name: 'Sensor Suhu', cat: 'Gedung DVOR', url: 'http://{ip}:{port}/dvor?api_key=dse-denpasar-2026', map: createEnvMapping() },
-    { prefix: 'dvor_pm', name: 'Power Meter', cat: 'Gedung DVOR', url: 'http://{ip}:{port}/dvor?api_key=dse-denpasar-2026', map: createPmMapping() }
+    { prefix: 'radar_env', name: 'Sensor Suhu', cat: 'Gedung Radar', url: `http://{ip}:{port}/radar?api_key=${RADAR_API_KEY}`, map: createEnvMapping() },
+    { prefix: 'radar_pm', name: 'Power Meter', cat: 'Gedung Radar', url: `http://{ip}:{port}/radar?api_key=${RADAR_API_KEY}`, map: createPmMapping() },
+    { prefix: 'dvor_env', name: 'Sensor Suhu', cat: 'Gedung DVOR', url: `http://{ip}:{port}/dvor?api_key=${RADAR_API_KEY}`, map: createEnvMapping() },
+    { prefix: 'dvor_pm', name: 'Power Meter', cat: 'Gedung DVOR', url: `http://{ip}:{port}/dvor?api_key=${RADAR_API_KEY}`, map: createPmMapping() }
 ];
 
 let idCounter = now;

@@ -63,13 +63,27 @@ Untuk membuat aplikasi otomatis start saat Windows boot/login:
 
 ### Login & Autentikasi
 Sistem menggunakan **Hashed Passwords** (keamanan tinggi) dan **Session-based Token**.
-- **Admin Default**: `admin` / `admin`
+- **Admin Awal**: dibuat saat instalasi. Segera ganti password setelah login pertama; jangan gunakan kredensial default.
 - **Session Timeout**: Otomatis logout jika token tidak valid.
 
 ### Level Pengguna (Roles)
 1. **Admin**: Akses penuh ke seluruh menu (Konfigurasi, User Management, Network Tools).
 2. **Teknisi**: Akses ke Dashboard, History Logs, dan Network Tools. Tidak dapat menghapus konfigurasi alat.
 3. **User**: Hanya akses Monitoring Dashboard (Read-only).
+
+---
+
+## 🔐 Keamanan & Deployment (Solace AMQP)
+
+- **Repository harus privat.** Aplikasi ini memuat topologi dan konfigurasi internal; jangan publikasikan repo atau fork-nya.
+- **Kredensial tidak boleh di-commit.** Simpan kredensial per-site di `.env` (lokal) atau `db/branch_profile.json` (lokal, sudah di-ignore). `.env.example` hanya berisi placeholder.
+- **Broker memakai Solace (AMQP 0-9-1).** Nama variabel environment `RABBITMQ_*` dipertahankan agar kode lama tetap kompatibel.
+- **Rotasi kredensial** yang pernah terekspos: user/password Solace, API key radar, SNMP community, dan password user aplikasi. Ganti juga token akses GitHub yang pernah tertulis di URL remote.
+- **Push/pull aman:**
+  - Jalankan `git pull --rebase` sebelum push.
+  - Jangan commit file runtime (`db/*.db`, `logs/`, dump PM2, `.env`).
+  - Jika terjadi konflik pada file runtime, hentikan dan koordinasikan; jangan `force push` ke branch bersama.
+- **Hak akses:** gunakan akun GitHub per-teknis dengan akses minimum, dan autentikasi via SSH/credential manager (bukan token di URL remote).
 
 ---
 

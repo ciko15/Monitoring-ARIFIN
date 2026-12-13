@@ -4,26 +4,29 @@ Dokumen ini menerapkan skema message yang praktis untuk integrasi cabang dan pus
 
 ## Site ID
 
-Set environment variable berikut pada instance cabang:
+Set environment variable berikut pada instance cabang (contoh nilai, **bukan kredensial asli**).
+Simpan nilai sebenarnya hanya di `.env` lokal atau `db/branch_profile.json` yang tidak di-commit.
+Broker yang dipakai adalah **Solace (AMQP 0-9-1)**; nama variabel `RABBITMQ_*` dipertahankan
+untuk kompatibilitas kode.
 
 ```bash
 SITE_ID=WAJJ
 MESSAGE_SERVICE_NAME=MONITORING_ARIFIN_BRANCH
 CENTRAL_SERVICE_NAME=EMS
 TARGET_SERVICE_NAME=EMS
-RABBITMQ_HOST=172.20.17.104
+RABBITMQ_HOST=CHANGE_ME_SOLACE_HOST
 RABBITMQ_PORT=5672
-RABBITMQ_USERNAME=smart-toc-hq
-RABBITMQ_PASSWORD=smarthq123!
-RABBITMQ_VHOST=dev-smart
+RABBITMQ_USERNAME=CHANGE_ME_SOLACE_USERNAME
+RABBITMQ_PASSWORD=CHANGE_ME_SOLACE_PASSWORD
+RABBITMQ_VHOST=CHANGE_ME_SOLACE_VHOST
 ```
 
 Jika `SITE_ID` tidak diisi, sistem akan memakai `UNKNOWN`.
 
 Sebagai fallback lokal, aplikasi sekarang juga membaca:
 
-- [db/branch_profile.json](/Users/vickra/Development/Monitoring-ARIFIN-main/db/branch_profile.json:1)
-- [db/airport_config.json](/Users/vickra/Development/Monitoring-ARIFIN-main/db/airport_config.json:1)
+- `db/branch_profile.json`
+- `db/airport_config.json`
 
 Jadi untuk deployment cabang baru, Anda bisa mulai dari mengganti `branch_profile.json` dan `airport_config.json`, lalu lanjut menyesuaikan equipment dan data source.
 

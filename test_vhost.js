@@ -1,17 +1,29 @@
 const amqp = require('amqplib');
 
+// Jangan hardcode kredensial. Isi via environment, mis.:
+//   RABBITMQ_HOST=... RABBITMQ_USERNAME=... RABBITMQ_PASSWORD=... node test_vhost.js
+const HOST = process.env.AMQP_HOST || process.env.RABBITMQ_HOST || '127.0.0.1';
+const PORT = parseInt(process.env.AMQP_PORT || process.env.RABBITMQ_PORT || '5672', 10);
+const USERNAME = process.env.AMQP_USERNAME || process.env.RABBITMQ_USERNAME;
+const PASSWORD = process.env.AMQP_PASSWORD || process.env.RABBITMQ_PASSWORD;
+
+if (!USERNAME || !PASSWORD) {
+    console.error('Set RABBITMQ_USERNAME dan RABBITMQ_PASSWORD (atau AMQP_USERNAME/AMQP_PASSWORD) terlebih dahulu.');
+    process.exit(1);
+}
+
 async function testVhost(vhostVal) {
     const opts = {
         protocol: 'amqp',
-        hostname: '172.20.16.123',
-        port: 5672,
-        username: 'smart-toc-hq',
-        password: 'smarthq123!'
+        hostname: HOST,
+        port: PORT,
+        username: USERNAME,
+        password: PASSWORD
     };
     if (vhostVal !== undefined) {
         opts.vhost = vhostVal;
     }
-    
+
     console.log(`Testing with vhost: ${vhostVal === undefined ? 'OMITTED' : "'" + vhostVal + "'"}`);
     try {
         const conn = await amqp.connect(opts);
@@ -29,10 +41,11 @@ async function run() {
     await testVhost('');
     await testVhost('default');
     await testVhost(undefined);
-    
+
     // Test connection string
     try {
-        const conn = await amqp.connect('amqp://smart-toc-hq:smarthq123!@172.20.16.123:5672');
+        const connStr = `amqp://${encodeURIComponent(USERNAME)}:${encodeURIComponent(PASSWORD)}@${HOST}:${PORT}`;
+        const conn = await amqp.connect(connStr);
         console.log(`✅ SUCCESS with connection string (no vhost)`);
         await conn.close();
     } catch (e) {
