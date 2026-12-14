@@ -1223,6 +1223,31 @@ const app = new Elysia()
                 pushSyncToTOC();
                 return result;
             })
+            // Kirim ulang seluruh limitasi ke semua cabang (manual resync).
+            // Pusat juga otomatis mengirim setiap kali limitation_config.json berubah.
+            .post('/push-to-branches', async ({ set }) => {
+                try {
+                    const limitations = await db.getAllLimitations();
+                    const results = await syncManager.pushConfigToBranches('limitations', limitations);
+
+                    if (results.length === 0) {
+                        return {
+                            success: false,
+                            message: 'Tidak ada cabang yang bisa dikirimi. Pastikan node ini IS_CENTRAL=true dan airport_config.json memiliki ipBranch.'
+                        };
+                    }
+
+                    const okCount = results.filter((r: any) => r.success).length;
+                    return {
+                        success: okCount > 0,
+                        message: `Limitasi dikirim ke ${okCount}/${results.length} cabang`,
+                        results
+                    };
+                } catch (err: any) {
+                    set.status = 500;
+                    return { success: false, error: err.message };
+                }
+            }, { beforeHandle: authorize(['superadmin', 'admin', 'user_pusat']) })
     )
 
     // --- AIRPORT ROUTES ---

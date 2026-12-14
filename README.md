@@ -122,10 +122,20 @@ Sistem menggunakan **Hashed Passwords** (keamanan tinggi) dan **Session-based To
     - Gunakan fitur **"Pick from Map"** untuk menentukan lokasi spesifik sensor.
     - Secara default, lokasi sensor akan mengikuti lokasi alat induk.
 - **Limitation**: Mengatur nilai ambang batas (Threshold). Nilai ini yang menentukan kapan alat berubah status menjadi Warning atau Alarm.
+    - Satu sumber data: **`db/limitation_config.json`**. Setiap baris diikat ke parser tertentu lewat `target_parsers`, jadi tiap merk/parser punya ambangnya sendiri dan tidak saling tumpang tindih.
+    - Set ILS saat ini: Thales LLZ, Thales GP, Normac LLZ, Normac GP (field mengikuti output parser masing-masing).
 - **Switch Audit OID**: Menambah/mengubah OID counter paket, CRC/alignment, atau OID vendor langsung dari aplikasi (tanpa koding), lengkap dengan threshold dan tombol **Test OID**.
 - **Parsing**: Mengelola skrip pembaca data. Mendukung penambahan parser baru secara dinamis dengan mengunggah file skrip ke folder `src/parsers/`.
 
-### 4. Network Tools (Analisis Jaringan)
+### 4. Sinkronisasi Pusat → Cabang
+
+- **Otomatis**: Saat node **pusat** (`IS_CENTRAL=true`) mengubah Configuration (Equipment, Data Source, Limitasi, Parsing, dll), `SyncManager` langsung mengirim payload terbaru ke semua cabang yang terdaftar di `db/airport_config.json` (`ipBranch`).
+- **Limitasi**: `db/limitation_config.json` ikut tersinkron. Cabang yang menerima akan menulis file tersebut lalu me-restart PM2 agar konfigurasi baru dipakai.
+- **Manual resync**: `POST /api/limitations/push-to-branches` (role `superadmin`/`admin`/`user_pusat`) mengirim ulang seluruh limitasi ke semua cabang, beserta status per cabang. Berguna jika ada cabang yang sempat offline saat perubahan dilakukan.
+- **Keamanan**: Endpoint penerima di cabang (`POST /api/sync/config`) memvalidasi header `X-Sync-Token`.
+- **Arah balik**: Perubahan dari cabang juga dikirim ke pusat (Message Broker / `pushSyncToTOC`), sehingga pusat bisa menetapkan nilai baku lalu menyebarkannya kembali.
+
+### 5. Network Tools (Analisis Jaringan)
 - **Interface Stats**: Memantau penggunaan bandwidth pada network interface server.
 - **Packet Sniffer**: Menangkap trafik masuk untuk melihat isi data mentah (raw data) yang dikirim alat. Sangat berguna untuk troubleshooting parser yang salah.
 - **TCP Analyzer**: Mengetes konektivitas ke IP & Port tertentu dan memvalidasi "Sync Marker" data untuk memastikan integritas data dari peralatan.

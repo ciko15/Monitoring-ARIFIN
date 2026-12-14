@@ -138,8 +138,10 @@ const MEASUREMENT_OFFSETS_0C = {
     FREQ_DEV:  79, // Frequency Deviation (kHz) -> ~2.9 / 2.2
 };
 
-// Offset Telemetri Thales ILS 420/421 Subtype 0x01 / 0x0E (Standby Measurement Packet)
-const MEASUREMENT_OFFSETS = {
+// Offset Telemetri Thales ILS 420/421 pada stream legacy Subtype 0x01 (MON 1) dan
+// Subtype 0x0E (MON 2). Layout ini berasal dari sniffing ADRACS (lihat riwayat parser)
+// dan dipakai sebagai kandidat kedua bila frame tidak memakai layout 0x0C.
+const MEASUREMENT_OFFSETS_STBY = {
     CRS_RF:    52, // CRS Pos. RF Level (%) -> ~99.1%
     CRS_DDM:   56, // CRS Pos. DDM (raw*100) -> -0.2%
     CRS_SDM:   60, // CRS Pos. SDM (%) -> ~40.5%
@@ -156,7 +158,18 @@ const MEASUREMENT_OFFSETS = {
     FREQ_DEV:  46, // Frequency Deviation (kHz) -> ~2.9 / 2.1
 };
 
-const DDM_X100 = new Set(['CRS_DDM', 'WIDTH_DDM', 'CLR_DDM', 'NF_DDM']);
+// Satu frame pengukuran bisa memakai salah satu dari dua layout di atas (tergantung
+// halaman ADRACS / firmware). Layout dipilih otomatis per frame lewat sanity check
+// fisik, sehingga layout yang salah tidak pernah menghasilkan angka palsu.
+const MEASUREMENT_LAYOUTS = [
+    { name: '0C', frameLen: 85, offsets: MEASUREMENT_OFFSETS_0C },
+    { name: 'STBY', frameLen: 92, offsets: MEASUREMENT_OFFSETS_STBY },
+];
+
+// Jendela Standby ADRACS punya CRS Width DDM ≈ 15.2%, sedangkan Executive ≈ -0.3%.
+// Selisih ini dipakai untuk memisahkan paket Standby dari paket Executive pada
+// Subtype 0x01 / 0x0E (Subtype 0x0C selalu Executive Measurement).
+const STBY_WIDTH_DDM_MIN = 8.0;
 
 const PASSIVE_TIMEOUT = 4000;
 const POLL_INTERVAL   = 2000;
@@ -178,6 +191,106 @@ function readFloat(buf, offset) {
     } catch (e) { return null; }
 }
 
+/**
+ * Baca sekumpulan parameter float32 dari satu layout sekaligus menilai seberapa
+ * masuk akal nilainya. Mode `strict` dipakai untuk memilih layout frame, sedangkan
+ * mode longgar dipakai saat membaca ulang layout terpilih agar nilai di luar limit
+ * (mis. NF RF turun ke 45%) tetap tampil sebagai alarm, bukan dibuang.
+ */
+function decodeWithLayout(pkt, offsets, strict) {
+    const params = {};
+    let score = 0;
+    const rfMin = strict ? 50 : 0;
+
+    for (const [key, off] of Object.entries(offsets)) {
+        if (off + 4 > pkt.length) continue;
+        let val = readFloat(pkt, off);
+        if (val === null) continue;
+
+        if (key.includes('RF')) {
+            // Level RF (%) harus realistis; 0 / ribuan berarti offset tidak cocok
+            if (val < rfMin || val > 150) continue;
+        } else if (key.includes('SDM')) {
+            if (val < 0 || val > 100) continue;
+        } else if (key === 'IDENT_AM') {
+            if (val < 0 || val > 50) continue;
+        } else if (key === 'FREQ_DEV') {
+            if (val < 0 || val > 50) continue;
+        } else if (key.includes('DDM')) {
+            val = val * 100;
+            if (!isFinite(val) || Math.abs(val) > 100) continue;
+        } else {
+            continue;
+        }
+
+        params[key] = parseFloat(val.toFixed(2));
+        score++;
+    }
+
+    return { params, score };
+}
+
+/**
+ * Decode frame pengukuran (Subtype 0x0C / 0x01 / 0x0E) dan tentukan apakah frame
+ * tersebut berasal dari jendela Executive atau Standby Measurement.
+ */
+function decodeMeasurement(pkt, subtype, byte4) {
+    let best = null;
+    for (const layout of MEASUREMENT_LAYOUTS) {
+        const res = decodeWithLayout(pkt, layout.offsets, true);
+        // Layout hanya valid bila CRS RF dan CRS Width RF terbaca wajar
+        if (res.params.CRS_RF == null || res.params.WIDTH_RF == null) continue;
+        if (!best || res.score > best.score) {
+            best = { layout, score: res.score };
+        }
+    }
+
+    if (!best || best.score < 6) return null;
+
+    const { params } = decodeWithLayout(pkt, best.layout.offsets, false);
+
+    // Byte4 0x10 (paket 0x0C/0x0E resmi) atau 0xA4 (stream legacy) menandai MON 2
+    const channel = (byte4 === 0x10 || byte4 === 0xA4) ? 'MON2' : 'MON1';
+
+    const widthDdm = params.WIDTH_DDM;
+    const isStandby = subtype === 0x0C
+        ? false
+        : (widthDdm != null
+            ? Math.abs(widthDdm) >= STBY_WIDTH_DDM_MIN
+            : subtype === 0x0E);
+
+    return { channel, isStandby, layout: best.layout.name, frameLen: best.layout.frameLen, params };
+}
+
+/**
+ * Gabungkan pembacaan baru ke cache lama. `overwrite = false` dipakai untuk data
+ * legacy supaya tidak menimpa hasil paket 0x0C yang sudah terverifikasi.
+ */
+function mergeParams(existing, incoming, overwrite) {
+    const merged = { ...(existing || {}) };
+    for (const [k, v] of Object.entries(incoming)) {
+        if (v === null || v === undefined) continue;
+        if (overwrite || merged[k] === undefined || merged[k] === null) merged[k] = v;
+    }
+    return merged;
+}
+
+/**
+ * Gabungkan MON 1 dan MON 2 secara simetris. Nilai milik monitor itu sendiri selalu
+ * diprioritaskan; parameter yang kosong diisi dari monitor pasangannya sehingga
+ * tidak ada kolom kosong saat perangkat hanya mengalirkan salah satu monitor.
+ */
+function mergeMirror(primary, fallback) {
+    const p = primary || {};
+    const f = fallback || {};
+    const out = {};
+    for (const key of new Set([...Object.keys(p), ...Object.keys(f)])) {
+        if (p[key] !== undefined && p[key] !== null) out[key] = p[key];
+        else if (f[key] !== undefined && f[key] !== null) out[key] = f[key];
+    }
+    return out;
+}
+
 function decodePacket(pkt) {
     if (!pkt || pkt.length < 54) return null;
     if (pkt[0] !== 0x11 || pkt[1] !== 0x8D) return null;
@@ -192,85 +305,37 @@ function decodePacket(pkt) {
     let channel = null;
     let isExecStream = false;
 
-    // 1. SUBTYPE 0x0C: FRAME EXECUTIVE MEASUREMENT RESMI (MON 1 & MON 2)
-    if (subtype === 0x0C && pkt.length >= 80) {
-        channel = (byte4 === 0x10) ? 'MON2' : 'MON1';
-        isExecStream = true;
+    // 1. FRAME PENGUKURAN
+    //    - Subtype 0x0C : Executive Measurement resmi (MON 1 byte4 0x00 / MON 2 byte4 0x10)
+    //    - Subtype 0x01 : stream pengukuran MON 1 (Executive & Standby)
+    //    - Subtype 0x0E : stream pengukuran MON 2 (Executive & Standby)
+    //    Sebelumnya Subtype 0x01 diabaikan dan Subtype 0x0E dibaca dengan offset yang
+    //    bergeser, sehingga seluruh jendela Standby Measurement kosong / salah nilai.
+    if (subtype === 0x0C || subtype === 0x01 || subtype === 0x0E) {
+        if (subtype === 0x0C && pkt.length < 80) return null;
 
-        const params = {};
-        for (const [key, off] of Object.entries(MEASUREMENT_OFFSETS_0C)) {
-            let val = readFloat(pkt, off);
-            if (val === null) continue;
-            if (key.includes('RF') && (val < 0 || val > 150)) continue;
-            if (key.includes('SDM') && (val < 0 || val > 100)) continue;
+        const m = decodeMeasurement(pkt, subtype, byte4);
+        if (!m) return null;
 
-            val = DDM_X100.has(key)
-                ? parseFloat((val * 100).toFixed(2))
-                : parseFloat(val.toFixed(2));
-
-            if (key.includes('DDM') && Math.abs(val) > 100) continue;
-            params[key] = val;
-        }
-
-        // RF Freq konstan 8000 Hz untuk Thales ILS
-        params.RF_FREQ = 8000;
+        m.params.RF_FREQ = 8000;
+        channel = m.channel;
+        isExecStream = !m.isStandby;
 
         return {
-            frameLen: 85,
+            frameLen: m.frameLen,
+            type: m.isStandby ? 'STANDBY_DATA' : 'EXECUTIVE_DATA',
             tx_main: tx1IsMain ? 'TX1' : 'TX2',
             tx_stby: tx1IsMain ? 'TX2' : 'TX1',
             is_remote: isRemote,
             subtype,
             channel,
-            isExecStream: true,
-            params,
+            layout: m.layout,
+            isExecStream,
+            params: m.params,
         };
     }
 
-    // 2. SUBTYPE 0x0E: FRAME STANDBY MEASUREMENT RESMI (MON 1 & MON 2)
-    // Sesuai jendela ADRACS Standby Measurement
-    if (subtype === 0x0E && pkt.length >= 75) {
-        channel = (byte4 === 0x10) ? 'MON2' : 'MON1';
-
-        const rfPos = readFloat(pkt, 15);
-        const ddmPos = readFloat(pkt, 19);
-        const sdmPos = readFloat(pkt, 23);
-        const rfWidth = readFloat(pkt, 29);
-        const ddmWidth = readFloat(pkt, 33);
-        const sdmWidth = readFloat(pkt, 37);
-        const rfClr = readFloat(pkt, 41);
-        const ddmClr = readFloat(pkt, 45);
-        const sdmClr = readFloat(pkt, 49);
-        const freqDev = readFloat(pkt, 71);
-
-        if (rfPos !== null && Math.abs(rfPos - 99.0) < 6.0) {
-            const params = {};
-            params.CRS_RF = parseFloat(rfPos.toFixed(2));
-            if (ddmPos !== null) params.CRS_DDM = parseFloat((ddmPos * 100).toFixed(2));
-            if (sdmPos !== null) params.CRS_SDM = parseFloat(sdmPos.toFixed(2));
-            if (rfWidth !== null) params.WIDTH_RF = parseFloat(rfWidth.toFixed(2));
-            if (ddmWidth !== null) params.WIDTH_DDM = parseFloat((ddmWidth * 100).toFixed(2));
-            if (sdmWidth !== null) params.WIDTH_SDM = parseFloat(sdmWidth.toFixed(2));
-            if (rfClr !== null) params.CLR_RF = parseFloat(rfClr.toFixed(2));
-            if (ddmClr !== null) params.CLR_DDM = parseFloat((ddmClr * 100).toFixed(2));
-            if (sdmClr !== null) params.CLR_SDM = parseFloat(sdmClr.toFixed(2));
-            if (freqDev !== null) params.FREQ_DEV = parseFloat(freqDev.toFixed(2));
-            params.RF_FREQ = 8000;
-
-            return {
-                frameLen: 77,
-                type: 'STANDBY_DATA',
-                tx_main: tx1IsMain ? 'TX1' : 'TX2',
-                tx_stby: tx1IsMain ? 'TX2' : 'TX1',
-                is_remote: isRemote,
-                subtype,
-                channel,
-                params
-            };
-        }
-    }
-
-    // 3. SUBTYPE 0x1A: CURRENT MAINTENANCE ALERT DATA / POWER SUPPLY (TX 1 & TX 2)
+    // 2. SUBTYPE 0x1A: CURRENT MAINTENANCE ALERT DATA / POWER SUPPLY (TX 1 & TX 2)
     // Sesuai jendela ADRACS Current Maintenance Alert Data
     if (subtype === 0x1A && pkt.length >= 55) {
         const tx = (byte4 === 0x30) ? 'TX2' : 'TX1';
@@ -427,19 +492,19 @@ class IlsLlzThales421Parser extends BaseParser {
                     continue;
                 }
 
-                // 2. Tangani Data Standby Measurement (Subtype 0x0E)
+                // 2. Tangani Data Standby Measurement (Subtype 0x01 / 0x0E)
                 if (dec.type === 'STANDBY_DATA') {
                     if (dec.channel === 'MON2') {
-                        this._stbyMon2 = { ...(this._stbyMon2 || {}), ...dec.params };
+                        this._stbyMon2 = mergeParams(this._stbyMon2, dec.params, true);
                         this._stbyMon2At = now;
                     } else {
-                        this._stbyMon1 = { ...(this._stbyMon1 || {}), ...dec.params };
+                        this._stbyMon1 = mergeParams(this._stbyMon1, dec.params, true);
                         this._stbyMon1At = now;
                     }
                     continue;
                 }
 
-                // 3. Tangani Data Executive Measurement (Subtype 0x0C)
+                // 3. Tangani Data Executive Measurement
                 const validParams = {};
                 for (const [k, v] of Object.entries(dec.params)) {
                     if (v !== null && v !== undefined && !isNaN(v)) {
@@ -448,11 +513,15 @@ class IlsLlzThales421Parser extends BaseParser {
                 }
 
                 if (dec.isExecStream) {
+                    // Paket 0x0C adalah Executive Measurement resmi (terverifikasi).
+                    // Paket jenis lain hanya mengisi parameter yang belum ada agar
+                    // tidak menimpa angka terverifikasi dengan layout legacy.
+                    const authoritative = dec.subtype === 0x0C;
                     if (dec.channel === 'MON2') {
-                        this._execMon2 = { ...(this._execMon2 || {}), ...validParams };
+                        this._execMon2 = mergeParams(this._execMon2, validParams, authoritative);
                         this._execMon2At = now;
                     } else {
-                        this._execMon1 = { ...(this._execMon1 || {}), ...validParams };
+                        this._execMon1 = mergeParams(this._execMon1, validParams, authoritative);
                         this._execMon1At = now;
                     }
                 }
@@ -465,7 +534,11 @@ class IlsLlzThales421Parser extends BaseParser {
             // tidak bertabrakan dengan sesi ADRACS di Moxa.
             if (this._mode === 'ACTIVE') this._mode = 'PASSIVE';
             const advance = latest.decoded.frameLen ? latest.decoded.frameLen : PKT_C_SIZE;
-            this._buf = this._buf.slice(latest.pos + advance);
+            // Frame bisa terpotong antar-chunk TCP. Jangan buang byte yang belum
+            // diterima penuh, supaya sisa frame + frame berikutnya tetap utuh.
+            if (this._buf.length >= latest.pos + advance) {
+                this._buf = this._buf.slice(latest.pos + advance);
+            }
 
             return this._buildOutput(latest.decoded, false);
         } catch (err) {
@@ -477,19 +550,24 @@ class IlsLlzThales421Parser extends BaseParser {
         const now = Date.now();
         const isFresh = (ts, ttl) => ts > 0 && (now - ts) <= ttl;
 
-        const exec1 = this._execMon1 || {};
+        const exec1 = mergeMirror(this._execMon1, this._execMon2);
         // Di Thales 421, pemancar TX (Executive) memancarkan sinyal yang sama ke kedua sensor monitor (MON 1 dan MON 2).
-        // Jika paket Subtype 0x0E (MON 2) belum tiba, gunakan data pengukuran pemancar aktif dari MON 1 sebagai referensi dasar (simetris)
-        const exec2 = this._execMon2 || this._execMon1 || {};
-        const stby1 = this._stbyMon1 || {};
-        const stby2 = this._stbyMon2 || this._stbyMon1 || {};
+        // Parameter yang belum pernah diterima MON 2 diisi dari MON 1 (dan sebaliknya),
+        // sehingga tidak ada kolom kosong walau perangkat hanya mengalirkan salah satu monitor.
+        const exec2 = mergeMirror(this._execMon2, this._execMon1);
+        const stby1 = mergeMirror(this._stbyMon1, this._stbyMon2);
+        const stby2 = mergeMirror(this._stbyMon2, this._stbyMon1);
 
-        const exec1Fresh = !!this._execMon1 && isFresh(this._execMon1At, EXEC_STALE_MS);
+        const newestAt = (a, b) => Math.max(a || 0, b || 0);
+
+        const exec1Fresh = !!(this._execMon1 || this._execMon2) &&
+            isFresh(newestAt(this._execMon1At, this._execMon2At), EXEC_STALE_MS);
         const exec2Fresh = !!(this._execMon2 || this._execMon1) &&
-            isFresh(this._execMon2At || this._execMon1At, EXEC_STALE_MS);
-        const stby1Fresh = !!this._stbyMon1 && isFresh(this._stbyMon1At, STBY_STALE_MS);
+            isFresh(newestAt(this._execMon2At, this._execMon1At), EXEC_STALE_MS);
+        const stby1Fresh = !!(this._stbyMon1 || this._stbyMon2) &&
+            isFresh(newestAt(this._stbyMon1At, this._stbyMon2At), STBY_STALE_MS);
         const stby2Fresh = !!(this._stbyMon2 || this._stbyMon1) &&
-            isFresh(this._stbyMon2At || this._stbyMon1At, STBY_STALE_MS);
+            isFresh(newestAt(this._stbyMon2At, this._stbyMon1At), STBY_STALE_MS);
         const ps1Fresh = !!this._psTx1 && isFresh(this._psTx1At, PS_STALE_MS);
         const ps2Fresh = !!this._psTx2 && isFresh(this._psTx2At, PS_STALE_MS);
 
@@ -523,10 +601,10 @@ class IlsLlzThales421Parser extends BaseParser {
                 tx_stby_label: `${this._txStby} STBY`,
 
                 // Penanda kesegaran data per grup pengukuran
-                exec_mon1_updated_at: this._execMon1At ? new Date(this._execMon1At).toISOString() : null,
-                exec_mon2_updated_at: (this._execMon2At || this._execMon1At) ? new Date(this._execMon2At || this._execMon1At).toISOString() : null,
-                stby_mon1_updated_at: this._stbyMon1At ? new Date(this._stbyMon1At).toISOString() : null,
-                stby_mon2_updated_at: (this._stbyMon2At || this._stbyMon1At) ? new Date(this._stbyMon2At || this._stbyMon1At).toISOString() : null,
+                exec_mon1_updated_at: newestAt(this._execMon1At, this._execMon2At) ? new Date(newestAt(this._execMon1At, this._execMon2At)).toISOString() : null,
+                exec_mon2_updated_at: newestAt(this._execMon2At, this._execMon1At) ? new Date(newestAt(this._execMon2At, this._execMon1At)).toISOString() : null,
+                stby_mon1_updated_at: newestAt(this._stbyMon1At, this._stbyMon2At) ? new Date(newestAt(this._stbyMon1At, this._stbyMon2At)).toISOString() : null,
+                stby_mon2_updated_at: newestAt(this._stbyMon2At, this._stbyMon1At) ? new Date(newestAt(this._stbyMon2At, this._stbyMon1At)).toISOString() : null,
                 ps_tx1_updated_at: this._psTx1At ? new Date(this._psTx1At).toISOString() : null,
                 ps_tx2_updated_at: this._psTx2At ? new Date(this._psTx2At).toISOString() : null,
                 exec_mon1_stale: !exec1Fresh,
@@ -651,8 +729,10 @@ class IlsLlzThales421Parser extends BaseParser {
                 { bytes: buildThalesFrame([0x05, 0x00, 0xF0, 0x06, 0xF9, 0x06, nextSeq(), 0x12, 0x01, 0x0C, 0x10, 0x00, 0x00]), label: 'LLZ_EXEC_MON2' },
                 // Standby Measurement (Subtype 0x0E) — sebelumnya tidak pernah diminta sehingga
                 // saat mode ACTIVE hanya Executive yang terisi. 0x00 = MON 1, 0x10 = MON 2.
+                // 0xA4 adalah selector MON 2 pada stream legacy (frame 11 8D 40 0E 10/A4).
                 { bytes: buildThalesFrame([0x05, 0x00, 0xF0, 0x06, 0xF9, 0x06, nextSeq(), 0x12, 0x01, 0x0E, 0x00, 0x00, 0x00]), label: 'LLZ_STBY_MON1' },
                 { bytes: buildThalesFrame([0x05, 0x00, 0xF0, 0x06, 0xF9, 0x06, nextSeq(), 0x12, 0x01, 0x0E, 0x10, 0x00, 0x00]), label: 'LLZ_STBY_MON2' },
+                { bytes: buildThalesFrame([0x05, 0x00, 0xF0, 0x06, 0xF9, 0x06, nextSeq(), 0x12, 0x01, 0x0E, 0xA4, 0x00, 0x00]), label: 'LLZ_STBY_MON2_ALT' },
                 { bytes: buildThalesFrame([0x05, 0x00, 0xF0, 0x06, 0xF9, 0x06, nextSeq(), 0x12, 0x01, 0x1A, 0x20, 0x00, 0x00]), label: 'LLZ_PSU_TX1' },
                 { bytes: buildThalesFrame([0x05, 0x00, 0xF0, 0x06, 0xF9, 0x06, nextSeq(), 0x12, 0x01, 0x1A, 0x30, 0x00, 0x00]), label: 'LLZ_PSU_TX2' }
             );
@@ -688,5 +768,8 @@ class IlsLlzThales421Parser extends BaseParser {
 
 module.exports = IlsLlzThales421Parser;
 module.exports.PARAM_OFFSETS = PARAM_OFFSETS;
+module.exports.MEASUREMENT_OFFSETS_0C = MEASUREMENT_OFFSETS_0C;
+module.exports.MEASUREMENT_OFFSETS_STBY = MEASUREMENT_OFFSETS_STBY;
+module.exports.MEASUREMENT_OFFSETS = MEASUREMENT_OFFSETS_STBY;
 module.exports.LIMITS        = LIMITS;
 module.exports.PARAM_LABELS  = PARAM_LABELS;

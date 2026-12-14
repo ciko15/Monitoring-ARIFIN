@@ -29,6 +29,21 @@ function frame({ size, subtype, byte4, flag = 0x40, floats = {}, u16s = {} }) {
     return buf;
 }
 
+// Frame pengukuran LLZ dengan layout terverifikasi (offset 15-79, sama seperti 0x0C).
+// Nilai default = jendela Standby (CRS Width DDM ≈ 15.3%).
+function llzMeasurementFrame({ subtype, byte4, size = 85, floats = {} }) {
+    return frame({
+        size, subtype, byte4,
+        floats: {
+            15: 99.1, 19: -0.002, 23: 40.5, 27: 8.0,
+            31: 99.4, 35: 0.153, 39: 40.7,
+            43: 99.1, 47: 0.252, 51: 39.8,
+            57: 98.7, 61: 0.0046, 65: 40.2, 79: 2.9,
+            ...floats
+        }
+    });
+}
+
 console.log('\n=== LLZ: Executive MON1/MON2 (subtype 0x0C) ===');
 {
     const parser = new LlzParser();
@@ -69,25 +84,77 @@ console.log('\n=== LLZ: mode ACTIVE meminta Standby (subtype 0x0E) ===');
     ok('reset() mengembalikan mode PASSIVE', parser.getMode() === 'PASSIVE');
 }
 
-console.log('\n=== LLZ: Standby 0x0E, alarm gabungan, dan penanda STALE ===');
+console.log('\n=== LLZ: Standby Measurement (0x0E / 0x01, layout benar) ===');
 {
     const parser = new LlzParser();
-    const standby = frame({
-        size: 77, subtype: 0x0E, byte4: 0x00,
-        floats: { 15: 99.1, 19: -0.002, 23: 40.5, 29: 99.4, 33: 0.153, 37: 40.7,
-                  41: 99.1, 45: 0.252, 49: 37.0, 71: 2.9 }
-    });
-    let res = parser.parse(standby);
-    ok('standby 0x0E ter-decode', res.success === true);
+    let res = parser.parse(llzMeasurementFrame({ subtype: 0x0E, byte4: 0x00 }));
+    ok('standby 0x0E MON1 ter-decode', res.success === true);
     ok('stby_mon1_rf = 99.1', res.data.stby_mon1_rf === 99.1);
     ok('stby_mon1_width_ddm = 15.3', res.data.stby_mon1_width_ddm === 15.3);
+    ok('stby_mon1_clr_sdm = 39.8', res.data.stby_mon1_clr_sdm === 39.8);
     ok('stby fresh', res.data.stby_mon1_stale === false && res.data.stby_available === true);
     ok('param legacy CRS_RF terisi', res.data.CRS_RF === 99.1);
 
-    const outOfLimit = frame({
-        size: 77, subtype: 0x0E, byte4: 0x00,
-        floats: { 15: 99.1, 19: 0, 23: 40.5, 29: 50.0, 33: 0, 37: 40.5,
-                  41: 99.1, 45: 0.25, 49: 37.0, 71: 2.9 }
+    // Paket MON 2 (byte4 0x10) tidak boleh lagi kosong
+    res = parser.parse(llzMeasurementFrame({ subtype: 0x0E, byte4: 0x10 }));
+    ok('standby 0x0E MON2 dikenali', res.data.stby_mon2_width_ddm === 15.3);
+    ok('stby_mon2_rf terisi', res.data.stby_mon2_rf === 99.1);
+    ok('stby_mon2_clr_sdm terisi', res.data.stby_mon2_clr_sdm === 39.8);
+    ok('stby_mon2 tidak stale', res.data.stby_mon2_stale === false);
+
+    // Stream Subtype 0x01 (MON 1) juga membawa jendela Standby
+    const p2 = new LlzParser();
+    res = p2.parse(llzMeasurementFrame({ subtype: 0x01, byte4: 0x40 }));
+    ok('standby 0x01 ter-decode', res.data.stby_mon1_rf === 99.1 && res.data.stby_mon1_width_ddm === 15.3);
+    ok('0x01 standby tidak mengisi Executive', res.data.exec_mon1_rf === undefined);
+
+    // Executive pada 0x01 (Width DDM ≈ -0.26%) hanya jadi fallback, tidak menimpa Standby
+    res = p2.parse(llzMeasurementFrame({
+        subtype: 0x01, byte4: 0x40,
+        floats: { 15: 98.3, 35: -0.0026, 47: 0.2553 }
+    }));
+    ok('0x01 executive tidak menimpa Standby', res.data.stby_mon1_width_ddm === 15.3);
+    ok('0x01 executive mengisi Executive', res.data.exec_mon1_rf === 98.3);
+
+    // Paket 0x0C resmi tetap paling otoritatif
+    res = p2.parse(frame({
+        size: 85, subtype: 0x0C, byte4: 0x00,
+        floats: { 15: 97.9, 19: 0.0009, 23: 40.4, 27: 8, 31: 98.4, 35: -0.0026, 39: 40.5,
+                  43: 101.0, 47: 0.2553, 51: 39.8, 57: 98.7, 61: 0.0046, 65: 40.2, 79: 2.9 }
+    }));
+    ok('0x0C menimpa nilai Executive legacy', res.data.exec_mon1_rf === 97.9);
+    ok('exec 0x0C bukan halaman Standby', res.data.stby_mon1_width_ddm === 15.3);
+
+    // Layout legacy 92 byte (offset 52+) tetap dikenali
+    const legacy = frame({
+        size: 92, subtype: 0x01, byte4: 0x40,
+        floats: { 14: 8, 26: 98.8, 30: 0.004, 34: 40.2, 46: 2.9,
+                  52: 99.1, 56: -0.002, 60: 40.5,
+                  66: 99.4, 70: 0.153, 74: 40.7,
+                  78: 99.1, 82: 0.252, 86: 37.0 }
+    });
+    res = new LlzParser().parse(legacy);
+    ok('layout legacy 52 ter-decode', res.data.stby_mon1_rf === 99.1);
+    ok('layout legacy Width DDM = 15.3', res.data.stby_mon1_width_ddm === 15.3);
+    ok('layout legacy CLR SDM = 37', res.data.stby_mon1_clr_sdm === 37);
+
+    // Hanya MON 1 yang mengalir -> MON 2 dilengkapi dari MON 1
+    const p3 = new LlzParser();
+    res = p3.parse(llzMeasurementFrame({ subtype: 0x0E, byte4: 0x00 }));
+    ok('MON2 dilengkapi dari MON1', res.data.stby_mon2_rf === 99.1);
+    ok('MON2 width DDM dilengkapi', res.data.stby_mon2_width_ddm === 15.3);
+    ok('MON2 clr DDM dilengkapi', res.data.stby_mon2_clr_ddm === 25.2);
+    ok('MON2 dianggap fresh saat MON1 fresh', res.data.stby_mon2_stale === false);
+}
+
+console.log('\n=== LLZ: alarm gabungan dan penanda STALE ===');
+{
+    const parser = new LlzParser();
+    let res = parser.parse(llzMeasurementFrame({ subtype: 0x0E, byte4: 0x00 }));
+
+    const outOfLimit = llzMeasurementFrame({
+        subtype: 0x0E, byte4: 0x00,
+        floats: { 31: 50.0 } // CRS Width RF Level di luar limit
     });
     res = parser.parse(outOfLimit);
     ok('alarm standby berlabel channel',
@@ -101,6 +168,7 @@ console.log('\n=== LLZ: Standby 0x0E, alarm gabungan, dan penanda STALE ===');
         res.alarms.some(a => a.startsWith('MON1 Stby') || a.startsWith('MON1 Exec')));
 
     parser._stbyMon1At = Date.now() - 200000; // lewati STBY_STALE_MS
+    parser._stbyMon2At = parser._stbyMon1At;
     res = parser.parse(Buffer.from(HEX_LLZ_MON1, 'hex'));
     ok('standby ditandai STALE', res.data.stby_mon1_stale === true);
     ok('nilai standby lama tetap disimpan', res.data.stby_mon1_rf === 99.1);
@@ -130,6 +198,39 @@ console.log('\n=== GP: klasifikasi Executive vs Standby pada subtype 0x01 ===');
 
     res = parser.parse(rfFrame(102.5, -0.0008));
     ok('zona ambigu tidak menimpa data', res.data.exec_mon1_rf === 100.5);
+}
+
+console.log('\n=== GP: MON 2 Standby dilengkapi dari MON 1 (tanpa parameter kosong) ===');
+{
+    const parser = new GpParser();
+    const standbyFull = frame({
+        size: 92, subtype: 0x01, byte4: 0x40,
+        floats: { 52: 105.8, 56: -0.124, 60: 79.9, 66: 98.3, 70: 0.192, 74: 80.8,
+                  78: 100.3, 82: 0.3046, 86: 77.5 }
+    });
+
+    // Chunk pertama hanya berisi 80 byte: CLR Width (offset 78+) belum lengkap.
+    // Dulu cache MON 2 dibuat sekali dari frame terpotong ini lalu tidak pernah
+    // diperbarui, sehingga parameternya kosong permanen.
+    let res = parser.parse(standbyFull.slice(0, 80));
+    ok('standby MON1 CSB1 RF = 105.8', res.data.stby_mon1_csb1_rf === 105.8);
+    ok('standby MON1 CLR belum tersedia (frame terpotong)', res.data.stby_mon1_clr_rf === undefined);
+    ok('standby MON2 tetap terisi CSB1', res.data.stby_mon2_csb1_rf === 105.8);
+    ok('standby MON2 width RF terisi', res.data.stby_mon2_width_rf === 98.3);
+    ok('standby MON2 tidak dipaksa stale', res.data.stby_mon2_stale === false);
+
+    // Sisa frame tiba -> CLR harus terisi di MON 1 maupun MON 2
+    res = parser.parse(standbyFull.slice(80));
+    ok('standby MON1 CLR RF terisi', res.data.stby_mon1_clr_rf === 100.3);
+    ok('standby MON1 CLR DDM terisi', res.data.stby_mon1_clr_ddm === 30.46);
+    ok('standby MON2 CLR RF terisi (dulu kosong)', res.data.stby_mon2_clr_rf === 100.3);
+    ok('standby MON2 CLR DDM terisi', res.data.stby_mon2_clr_ddm === 30.46);
+    ok('standby MON2 CLR SDM terisi', res.data.stby_mon2_clr_sdm === 77.5);
+    ok('tidak ada parameter standby MON2 yang kosong',
+        ['stby_mon2_csb1_rf', 'stby_mon2_csb1_ddm', 'stby_mon2_csb1_sdm',
+         'stby_mon2_width_rf', 'stby_mon2_width_ddm', 'stby_mon2_width_sdm',
+         'stby_mon2_clr_rf', 'stby_mon2_clr_ddm', 'stby_mon2_clr_sdm']
+            .every(k => res.data[k] !== undefined && res.data[k] !== null));
 }
 
 console.log('\n=== GP: subtype 0x0C, Power Supply 0x1A, parameter legacy ===');

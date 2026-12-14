@@ -138,6 +138,35 @@ function readFloat(buf, offset) {
     } catch (e) { return null; }
 }
 
+/**
+ * Gabungkan pembacaan baru ke cache lama tanpa menghapus parameter yang belum
+ * terbaca pada frame terbaru (mis. frame terpotong saat switchover TX).
+ */
+function mergeParams(existing, incoming, overwrite) {
+    const merged = { ...(existing || {}) };
+    for (const [k, v] of Object.entries(incoming)) {
+        if (v === null || v === undefined) continue;
+        if (overwrite || merged[k] === undefined || merged[k] === null) merged[k] = v;
+    }
+    return merged;
+}
+
+/**
+ * Gabungkan MON 1 dan MON 2 secara simetris. Nilai milik monitor itu sendiri selalu
+ * diprioritaskan; parameter yang kosong diisi dari monitor pasangannya sehingga
+ * tidak ada kolom kosong saat perangkat hanya mengalirkan salah satu monitor.
+ */
+function mergeMirror(primary, fallback) {
+    const p = primary || {};
+    const f = fallback || {};
+    const out = {};
+    for (const key of new Set([...Object.keys(p), ...Object.keys(f)])) {
+        if (p[key] !== undefined && p[key] !== null) out[key] = p[key];
+        else if (f[key] !== undefined && f[key] !== null) out[key] = f[key];
+    }
+    return out;
+}
+
 function decodePktC(pkt) {
     if (!pkt || pkt.length < 55) return null;
     if (pkt[0] !== 0x11 || pkt[1] !== 0x8D) return null;
@@ -204,8 +233,9 @@ function decodePktC(pkt) {
         return null;
     }
 
-    // 2. Frame Subtype 0x01 (Byte4 0x40): Membawa telemetri RF
-    if (subtype === 0x01 && byte4 === 0x40) {
+    // 2. Frame Subtype 0x01 (Byte4 0x40 = MON1, 0x10 = MON2): Membawa telemetri RF
+    if (subtype === 0x01 && (byte4 === 0x40 || byte4 === 0x10)) {
+        const channel = (byte4 === 0x10) ? 'MON2' : 'MON1';
         const val52 = readFloat(pkt, 52);
         if (!val52) return null;
 
@@ -229,7 +259,8 @@ function decodePktC(pkt) {
             }
             return {
                 type: 'STANDBY_DATA',
-                channel: 'MON1',
+                frameLen: 92,
+                channel,
                 tx_main: tx1IsMain ? 'TX1' : 'TX2',
                 tx_stby: tx1IsMain ? 'TX2' : 'TX1',
                 is_remote: isRemote,
@@ -246,7 +277,8 @@ function decodePktC(pkt) {
             }
             return {
                 type: 'EXECUTIVE_DATA',
-                channel: 'MON1',
+                frameLen: 92,
+                channel,
                 tx_main: tx1IsMain ? 'TX1' : 'TX2',
                 tx_stby: tx1IsMain ? 'TX2' : 'TX1',
                 is_remote: isRemote,
@@ -269,6 +301,7 @@ function decodePktC(pkt) {
 
             return {
                 type: 'EXECUTIVE_DATA',
+                frameLen: 92,
                 channel: 'MON2',
                 tx_main: tx1IsMain ? 'TX1' : 'TX2',
                 tx_stby: tx1IsMain ? 'TX2' : 'TX1',
@@ -424,23 +457,19 @@ class IlsGpThales421Parser extends BaseParser {
 
                 if (dec.type === 'EXECUTIVE_DATA') {
                     if (dec.channel === 'MON2') {
-                        this._execMon2 = { ...(this._execMon2 || {}), ...dec.params };
+                        this._execMon2 = mergeParams(this._execMon2, dec.params, true);
                         this._execMon2At = now;
-                        if (!this._execMon1) { this._execMon1 = { ...dec.params }; this._execMon1At = now; }
                     } else {
-                        this._execMon1 = { ...(this._execMon1 || {}), ...dec.params };
+                        this._execMon1 = mergeParams(this._execMon1, dec.params, true);
                         this._execMon1At = now;
-                        if (!this._execMon2) { this._execMon2 = { ...dec.params }; this._execMon2At = now; }
                     }
                 } else if (dec.type === 'STANDBY_DATA') {
                     if (dec.channel === 'MON2') {
-                        this._stbyMon2 = { ...(this._stbyMon2 || {}), ...dec.params };
+                        this._stbyMon2 = mergeParams(this._stbyMon2, dec.params, true);
                         this._stbyMon2At = now;
-                        if (!this._stbyMon1) { this._stbyMon1 = { ...dec.params }; this._stbyMon1At = now; }
                     } else {
-                        this._stbyMon1 = { ...(this._stbyMon1 || {}), ...dec.params };
+                        this._stbyMon1 = mergeParams(this._stbyMon1, dec.params, true);
                         this._stbyMon1At = now;
-                        if (!this._stbyMon2) { this._stbyMon2 = { ...dec.params }; this._stbyMon2At = now; }
                     }
                 }
             }
@@ -450,7 +479,11 @@ class IlsGpThales421Parser extends BaseParser {
             this._lastDataTime = now;
             if (this._mode === 'ACTIVE') this._mode = 'PASSIVE';
             const advance = latest.decoded.frameLen ? latest.decoded.frameLen : PKT_C_SIZE;
-            this._buf = this._buf.slice(latest.pos + advance);
+            // Frame bisa terpotong antar-chunk TCP. Jangan buang byte yang belum
+            // diterima penuh, supaya sisa frame + frame berikutnya tetap utuh.
+            if (this._buf.length >= latest.pos + advance) {
+                this._buf = this._buf.slice(latest.pos + advance);
+            }
 
             return this._buildOutput(latest.decoded, false);
         } catch (err) {
@@ -462,15 +495,21 @@ class IlsGpThales421Parser extends BaseParser {
         const now = Date.now();
         const isFresh = (ts, ttl) => ts > 0 && (now - ts) <= ttl;
 
-        const exec1 = this._execMon1 || {};
-        const exec2 = this._execMon2 || this._execMon1 || {};
-        const stby1 = this._stbyMon1 || {};
-        const stby2 = this._stbyMon2 || this._stbyMon1 || {};
+        const exec1 = mergeMirror(this._execMon1, this._execMon2);
+        const exec2 = mergeMirror(this._execMon2, this._execMon1);
+        const stby1 = mergeMirror(this._stbyMon1, this._stbyMon2);
+        const stby2 = mergeMirror(this._stbyMon2, this._stbyMon1);
 
-        const exec1Fresh = !!this._execMon1 && isFresh(this._execMon1At, EXEC_STALE_MS);
-        const exec2Fresh = !!this._execMon2 && isFresh(this._execMon2At || this._execMon1At, EXEC_STALE_MS);
-        const stby1Fresh = !!this._stbyMon1 && isFresh(this._stbyMon1At, STBY_STALE_MS);
-        const stby2Fresh = !!this._stbyMon2 && isFresh(this._stbyMon2At || this._stbyMon1At, STBY_STALE_MS);
+        const newestAt = (a, b) => Math.max(a || 0, b || 0);
+
+        const exec1Fresh = !!(this._execMon1 || this._execMon2) &&
+            isFresh(newestAt(this._execMon1At, this._execMon2At), EXEC_STALE_MS);
+        const exec2Fresh = !!(this._execMon2 || this._execMon1) &&
+            isFresh(newestAt(this._execMon2At, this._execMon1At), EXEC_STALE_MS);
+        const stby1Fresh = !!(this._stbyMon1 || this._stbyMon2) &&
+            isFresh(newestAt(this._stbyMon1At, this._stbyMon2At), STBY_STALE_MS);
+        const stby2Fresh = !!(this._stbyMon2 || this._stbyMon1) &&
+            isFresh(newestAt(this._stbyMon2At, this._stbyMon1At), STBY_STALE_MS);
         const ps1Fresh = !!this._psTx1 && isFresh(this._psTx1At, PS_STALE_MS);
         const ps2Fresh = !!this._psTx2 && isFresh(this._psTx2At, PS_STALE_MS);
 
@@ -492,10 +531,10 @@ class IlsGpThales421Parser extends BaseParser {
                 tx_stby_label: `${this._txStby} STBY`,
 
                 // Penanda kesegaran data per grup pengukuran
-                exec_mon1_updated_at: this._execMon1At ? new Date(this._execMon1At).toISOString() : null,
-                exec_mon2_updated_at: (this._execMon2At || this._execMon1At) ? new Date(this._execMon2At || this._execMon1At).toISOString() : null,
-                stby_mon1_updated_at: this._stbyMon1At ? new Date(this._stbyMon1At).toISOString() : null,
-                stby_mon2_updated_at: (this._stbyMon2At || this._stbyMon1At) ? new Date(this._stbyMon2At || this._stbyMon1At).toISOString() : null,
+                exec_mon1_updated_at: newestAt(this._execMon1At, this._execMon2At) ? new Date(newestAt(this._execMon1At, this._execMon2At)).toISOString() : null,
+                exec_mon2_updated_at: newestAt(this._execMon2At, this._execMon1At) ? new Date(newestAt(this._execMon2At, this._execMon1At)).toISOString() : null,
+                stby_mon1_updated_at: newestAt(this._stbyMon1At, this._stbyMon2At) ? new Date(newestAt(this._stbyMon1At, this._stbyMon2At)).toISOString() : null,
+                stby_mon2_updated_at: newestAt(this._stbyMon2At, this._stbyMon1At) ? new Date(newestAt(this._stbyMon2At, this._stbyMon1At)).toISOString() : null,
                 ps_tx1_updated_at: this._psTx1At ? new Date(this._psTx1At).toISOString() : null,
                 ps_tx2_updated_at: this._psTx2At ? new Date(this._psTx2At).toISOString() : null,
                 exec_mon1_stale: !exec1Fresh,

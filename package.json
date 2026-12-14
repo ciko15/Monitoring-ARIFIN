@@ -1,6 +1,6 @@
 {
   "name": "my-fullstack-app",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "SNMP Airport Management System - Full-stack Bun application with ElysiaJS backend",
   "engines": {
     "bun": ">= 1.4.0"

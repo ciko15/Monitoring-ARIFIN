@@ -3,6 +3,60 @@
 Semua perubahan penting pada aplikasi cabang dicatat di sini.
 Format versi mengikuti SemVer: `major.minor.patch`.
 
+## v1.1.1 — 2026-12-14
+
+### ILS Thales 421 (LLZ & GP) — Standby Measurement
+
+- **LLZ**: frame Subtype `0x01` (stream MON 1) yang sebelumnya diabaikan kini ikut
+  didekode, dan Subtype `0x0E` (MON 2) dibaca dengan offset yang benar
+  (`15/19/23/27/31/35/39/43/47/51/57/61/65/79`, bukan lagi `29/33/37/41/45/49`).
+  Akibatnya seluruh nilai **Standby Measurement MON 1 & MON 2** terisi, tidak lagi kosong.
+- **LLZ**: layout frame dipilih otomatis per paket (layout `0x0C` terverifikasi vs layout
+  legacy offset 52) memakai sanity check fisik, sehingga frame bergeser tidak menghasilkan
+  angka palsu, sedangkan nilai di luar limit tetap tampil sebagai alarm.
+- **LLZ**: packet Standby MON 2 (`0x0E`) ditambahkan varian selector `0xA4` pada polling
+  `ACTIVE`, sehingga Standby ter-refresh baik saat `PASSIVE` maupun `ACTIVE`.
+- **GP**: parameter Standby MON 2 tidak lagi disalin sekali dari frame pertama yang bisa
+  terpotong. MON 2 kini selalu dicerminkan dari MON 1 (dan sebaliknya) per parameter,
+  sehingga tidak ada lagi kolom kosong pada `stby_mon2_*`.
+- **GP & LLZ**: cache pengukuran melakukan **merge** per parameter, bukan menimpa seluruh
+  objek. Frame yang terpotong antar-chunk TCP tidak lagi membuang sisa frame / frame
+  berikutnya (buffer hanya dipotong setelah panjang frame benar-benar diterima).
+
+### Data Limitasi ILS & Sinkronisasi Pusat–Cabang
+
+- **Satu sumber limitasi**: seluruh ambang ILS disimpan di `db/limitation_config.json`
+  (dipakai UI, evaluasi, dan sinkronisasi). `db/data_limitation_config.json` dihapus agar
+  tidak ada definisi ganda.
+- Setiap baris hanya menargetkan **satu keluarga parser** lewat `target_parsers`:
+  - **Thales LLZ** (`ils_llz_thales421`): CRS RF/DDM/SDM, Ident AM, CRS Width RF/DDM/SDM,
+    CLR Width RF/DDM/SDM, Nearfield RF/DDM/SDM, Frequency Deviation.
+  - **Thales GP** (`ils_gp_thales421`): GP Angle, CRS RF/DDM/SDM, CRS Width RF/DDM/SDM,
+    CLR Width RF/DDM/SDM, Nearfield RF/DDM/SDM.
+  - **Normac LLZ** (`ils_llz_normac`, `ils_llz_normac7030`): CRS RF/DDM/SDM,
+    CLR Width DDM/SDM (sesuai template `ils_llz_normac`).
+  - **Normac GP** (`ils_gp_normac`, `ils_gp_normac7030`): CRS RF/DDM/SDM,
+    CLR Width DDM/SDM (sesuai template `ils_gp_normac`).
+- Tidak ada rule yang menargetkan Thales **dan** Normac sekaligus, sehingga pewarnaan
+  dan evaluasi tidak tumpang tindih. Nama rule Normac diberi akhiran `(Normac)` agar
+  jelas di menu Limitasi.
+- Setiap rule punya batas **Warning** (kuning) dan **Alarm** (merah), dengan `source`
+  persis mengikuti field parser. Rule GP Thales yang sebelumnya `is_active: false`
+  diaktifkan.
+- **Data limitasi pusat (`dev-smart`) disamakan**: 8 entri ILS lama (yang menargetkan
+  Thales + Normac sekaligus) diganti dengan 37 entri ILS yang sama persis seperti cabang,
+  sehingga evaluasi status di pusat memakai ambang yang identik.
+- `scripts/gen_ils_limits.js` men-generate limitasi dari satu spesifikasi nilai.
+- `scripts/test_ils_limits.js` memvalidasi: setiap rule menunjuk field parser yang ada,
+  label cocok dengan label UI (panel Thales & template Normac), tidak ada target
+  lintas-merk, rule pertama yang dipilih UI selalu milik parser itu sendiri, urutan
+  Warning/Alarm valid, dan tidak ada nama ganda.
+- Sinkronisasi pusat→cabang mencakup data limitasi:
+  - `limitation_config.json` (`configType: limitations`) sudah ada di peta sinkronisasi.
+  - `SyncManager.pushConfigToBranches()` kini mengembalikan hasil per cabang.
+  - Endpoint baru `POST /api/limitations/push-to-branches` untuk kirim ulang manual.
+  - `IS_CENTRAL` didokumentasikan di `.env.example`.
+
 ## v1.1.0 — 2026-12-13
 
 ### ASTERIX Radar CAT048
