@@ -3,6 +3,38 @@
 Semua perubahan penting pada aplikasi cabang dicatat di sini.
 Format versi mengikuti SemVer: `major.minor.patch`.
 
+## Unreleased — 2026-12-14
+
+### Data Source — Dropdown Pencarian Template Parsing
+
+- Field **Template Parsing** pada modal **Tambah/Edit Data Source** kini berupa
+  dropdown yang bisa dicari (searchable combobox), bukan select biasa.
+- Pencarian mencocokkan **nama parser, kategori, nama file, dan id parser**.
+- Mendukung navigasi keyboard: `↑`/`↓` untuk memilih, `Enter` untuk mengambil opsi,
+  `Esc` untuk menutup, dan klik di luar dropdown untuk menutup panel.
+- `<select id="dataSourceTemplate">` tetap dipertahankan di DOM, sehingga `value`,
+  event `change`, mode edit, validasi `required`, serta logika port/extra config yang
+  sudah ada tidak berubah.
+- Opsi dropdown sekarang menampilkan badge kategori dan nama file parser sebagai
+  informasi tambahan.
+- Saat template **SmartLink Acti9 OFSD24** dipilih, port otomatis diisi `502`.
+
+### Configuration > Parsing — Semua Parser Tampil
+
+- **Penyebab parser tidak tampil semua:** `db/equipment_parsing_config.json` berisi
+  35 entri, tetapi tabel menu memakai page size 10 dan fungsi pembuat kontrol
+  pagination (`window.generateSharedPaginationHTML`) tidak ada di codebase. Data
+  terpotong di 10 baris pertama tanpa tombol untuk membuka halaman berikutnya.
+- Menambahkan `window.generateSharedPaginationHTML()` di `public/configure-app.js`:
+  tombol prev/next, nomor halaman, info “Halaman X dari Y”, dan pilihan
+  **10 / 25 / 50 / 100 baris per halaman**.
+- Page size default menu **Parsing** dinaikkan menjadi **50**, sehingga seluruh entri
+  registry (35 baris) langsung tampil.
+- Perbaikan ini sekaligus mengaktifkan kontrol pagination pada tabel **Limitation**
+  dan **Authentication** yang memakai helper yang sama.
+- Diketahui tetapi belum diubah: id `temp_humidity_modbus` terdaftar dua kali
+  (35 baris, 34 id unik) dan entri `marc_pae` belum memiliki field `files`.
+
 ## v1.1.1 — 2026-12-14
 
 ### ILS Thales 421 (LLZ & GP) — Standby Measurement

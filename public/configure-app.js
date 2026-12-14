@@ -17,7 +17,9 @@
     const configPagination = {
         'limitation': { currentPage: 1, pageSize: 10 },
         'authentication': { currentPage: 1, pageSize: 10 },
-        'parsing': { currentPage: 1, pageSize: 10 }
+        // Parsing registry saat ini berisi puluhan parser; tampilkan semua
+        // sekaligus agar tidak terkesan "hanya sebagian parser yang muncul".
+        'parsing': { currentPage: 1, pageSize: 50 }
     };
 
     window.changeLimitationPageSize = function(size) {
@@ -43,6 +45,49 @@
         'parsing': 'parsings',
         'sup-category': 'sup-categories',
         'category': 'categories'
+    };
+
+    // --- Shared Pagination Renderer ---
+    // Used by limitation / authentication / parsing tables. Keeping this in one
+    // place ensures every page shows the page buttons and the page-size selector.
+    window.generateSharedPaginationHTML = function(currentPage, totalPages, pageSize, pageSizeFnName) {
+        currentPage = parseInt(currentPage, 10) || 1;
+        totalPages = Math.max(1, parseInt(totalPages, 10) || 1);
+        pageSize = parseInt(pageSize, 10) || 10;
+
+        const maxButtons = 5;
+        let startPage = Math.max(1, currentPage - Math.floor(maxButtons / 2));
+        const endPage = Math.min(totalPages, startPage + maxButtons - 1);
+        startPage = Math.max(1, endPage - maxButtons + 1);
+
+        let pageButtons = '';
+        for (let p = startPage; p <= endPage; p++) {
+            pageButtons += `<button type="button" data-page="${p}" class="${p === currentPage ? 'active' : ''}" ${p === currentPage ? 'aria-current="page"' : ''}>${p}</button>`;
+        }
+
+        const prevDisabled = currentPage <= 1 ? 'disabled' : '';
+        const nextDisabled = currentPage >= totalPages ? 'disabled' : '';
+        const sizeOptions = [10, 25, 50, 100]
+            .map(n => `<option value="${n}" ${n === pageSize ? 'selected' : ''}>${n}</option>`)
+            .join('');
+        const changeHandler = pageSizeFnName
+            ? `onchange="if (typeof window['${pageSizeFnName}'] === 'function') window['${pageSizeFnName}'](this.value)"`
+            : '';
+
+        return `
+            <div class="pagination-bar">
+                <div class="pagination-info">Halaman ${currentPage} dari ${totalPages}</div>
+                <div class="pagination-pages">
+                    <button type="button" data-page="${currentPage - 1}" ${prevDisabled} aria-label="Halaman sebelumnya"><i class="fas fa-chevron-left"></i></button>
+                    ${pageButtons}
+                    <button type="button" data-page="${currentPage + 1}" ${nextDisabled} aria-label="Halaman berikutnya"><i class="fas fa-chevron-right"></i></button>
+                </div>
+                <div class="pagination-size">
+                    <label>Tampilkan</label>
+                    <select ${changeHandler}>${sizeOptions}</select>
+                    <span>per halaman</span>
+                </div>
+            </div>`;
     };
 
     // --- Initialization ---

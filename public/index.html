@@ -184,11 +184,25 @@
             </div>
           </div>
           <div class="form-group">
-            <label for="dataSourceTemplate">Template Parsing</label>
-            <div class="custom-select-wrapper">
-              <select id="dataSourceTemplate" required>
+            <label for="dataSourceTemplateTrigger">Template Parsing</label>
+            <div class="custom-select-wrapper searchable-select" id="dataSourceTemplateWrapper">
+              <select id="dataSourceTemplate" required class="searchable-select-native" tabindex="-1">
                 <option value="">Pilih Template</option>
               </select>
+              <button type="button" class="searchable-select-trigger" id="dataSourceTemplateTrigger"
+                aria-haspopup="listbox" aria-expanded="false" aria-controls="dataSourceTemplatePanel">
+                <span class="searchable-select-label" id="dataSourceTemplateLabel">Pilih Template</span>
+                <i class="fas fa-chevron-down" aria-hidden="true"></i>
+              </button>
+              <div class="searchable-select-panel hidden" id="dataSourceTemplatePanel">
+                <div class="searchable-select-search">
+                  <i class="fas fa-search" aria-hidden="true"></i>
+                  <input type="text" id="dataSourceTemplateSearch" placeholder="Cari nama parser, kategori, atau file..."
+                    autocomplete="off" spellcheck="false" aria-label="Cari template parsing">
+                </div>
+                <div class="searchable-select-options" id="dataSourceTemplateOptions" role="listbox"
+                  aria-labelledby="dataSourceTemplateTrigger"></div>
+              </div>
             </div>
           </div>
           <div class="form-group">

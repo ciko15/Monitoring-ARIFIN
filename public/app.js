@@ -555,6 +555,172 @@ function resetSnmpFields() {
   if (pollInput) pollInput.value = '60';
 }
 
+function escapeSelectHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * Turns a native <select> into a searchable dropdown (combobox).
+ * The native select is kept in the DOM so existing code that reads
+ * `select.value` and listens to the `change` event keeps working.
+ */
+function setupSearchableSelect(selectEl) {
+  if (!selectEl) return;
+  const wrapper = selectEl.closest('.searchable-select');
+  if (!wrapper) return;
+
+  const trigger = wrapper.querySelector('.searchable-select-trigger');
+  const labelEl = wrapper.querySelector('.searchable-select-label');
+  const panel = wrapper.querySelector('.searchable-select-panel');
+  const searchInput = wrapper.querySelector('.searchable-select-search input');
+  const optionsBox = wrapper.querySelector('.searchable-select-options');
+  if (!trigger || !labelEl || !panel || !searchInput || !optionsBox) return;
+
+  let options = [];
+  let activeIndex = -1;
+
+  const placeholder = 'Pilih Template';
+
+  const syncLabel = () => {
+    const selected = selectEl.options[selectEl.selectedIndex];
+    const hasValue = !!(selected && selected.value);
+    labelEl.textContent = hasValue ? selected.textContent : placeholder;
+    trigger.classList.toggle('has-value', hasValue);
+  };
+
+  const getOptions = () => Array.from(selectEl.options)
+    .filter(opt => opt.value)
+    .map(opt => ({
+      value: opt.value,
+      text: opt.textContent,
+      category: opt.dataset.category || '',
+      file: opt.dataset.file || ''
+    }));
+
+  const setActive = (index) => {
+    const nodes = optionsBox.querySelectorAll('.searchable-select-option');
+    nodes.forEach(node => node.classList.remove('active'));
+    if (index < 0 || index >= nodes.length) {
+      activeIndex = -1;
+      return;
+    }
+    activeIndex = index;
+    nodes[index].classList.add('active');
+    nodes[index].scrollIntoView({ block: 'nearest' });
+  };
+
+  const chooseOption = (value) => {
+    selectEl.value = value;
+    syncLabel();
+    closePanel();
+    selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+    trigger.focus();
+  };
+
+  const renderOptions = () => {
+    const term = searchInput.value.toLowerCase().trim();
+    options = getOptions().filter(opt => {
+      if (!term) return true;
+      return `${opt.text} ${opt.category} ${opt.file} ${opt.value}`
+        .toLowerCase()
+        .includes(term);
+    });
+
+    optionsBox.innerHTML = '';
+    if (options.length === 0) {
+      optionsBox.innerHTML = '<div class="searchable-select-empty">Tidak ada template yang cocok</div>';
+      activeIndex = -1;
+      return;
+    }
+
+    options.forEach(opt => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'searchable-select-option';
+      button.setAttribute('role', 'option');
+      button.dataset.value = opt.value;
+      if (opt.value === selectEl.value) button.classList.add('selected');
+      button.innerHTML =
+        `<span class="ss-opt-main"><span class="ss-opt-name">${escapeSelectHtml(opt.text)}</span>` +
+        (opt.category ? `<span class="ss-opt-cat">${escapeSelectHtml(opt.category)}</span>` : '') +
+        '</span>' +
+        (opt.file ? `<span class="ss-opt-file">${escapeSelectHtml(opt.file)}</span>` : '');
+      button.addEventListener('click', () => chooseOption(opt.value));
+      optionsBox.appendChild(button);
+    });
+
+    const selectedIndex = options.findIndex(opt => opt.value === selectEl.value);
+    if (selectedIndex >= 0) setActive(selectedIndex);
+  };
+
+  const openPanel = () => {
+    wrapper.classList.add('open');
+    panel.classList.remove('hidden');
+    trigger.setAttribute('aria-expanded', 'true');
+    searchInput.value = '';
+    renderOptions();
+    searchInput.focus();
+  };
+
+  const closePanel = () => {
+    wrapper.classList.remove('open');
+    panel.classList.add('hidden');
+    trigger.setAttribute('aria-expanded', 'false');
+  };
+
+  if (wrapper.dataset.searchableReady !== '1') {
+    wrapper.dataset.searchableReady = '1';
+
+    trigger.addEventListener('click', (event) => {
+      event.preventDefault();
+      if (panel.classList.contains('hidden')) openPanel();
+      else closePanel();
+    });
+
+    searchInput.addEventListener('input', renderOptions);
+
+    searchInput.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        setActive(Math.min(activeIndex + 1, options.length - 1));
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        setActive(Math.max(activeIndex - 1, 0));
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        if (activeIndex >= 0 && options[activeIndex]) chooseOption(options[activeIndex].value);
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        closePanel();
+        trigger.focus();
+      }
+    });
+
+    trigger.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        if (panel.classList.contains('hidden')) openPanel();
+      } else if (event.key === 'Escape') {
+        closePanel();
+      }
+    });
+
+    document.addEventListener('click', (event) => {
+      if (!wrapper.contains(event.target)) closePanel();
+    });
+
+    selectEl.addEventListener('change', syncLabel);
+  }
+
+  syncLabel();
+  if (!panel.classList.contains('hidden')) renderOptions();
+}
+
 window.showAddDataSourceForm = async function (equipmentId, editSource = null) {
   const parsingConfig = await loadParsingConfig();
   const modal = document.getElementById('dataSourceOverlayModal');
@@ -904,6 +1070,7 @@ window.showAddDataSourceForm = async function (equipmentId, editSource = null) {
         if (templateSelect.value === 'vhf_marc_rse' && !portField.value) portField.value = '950';
         if (templateSelect.value === 'marc_pae' && !portField.value) portField.value = '950';
         if (templateSelect.value === 'diris_a20' && !portField.value) portField.value = '502';
+        if (templateSelect.value === 'smartlink_modbus' && !portField.value) portField.value = '502';
         if (isIologik && !portField.value) portField.value = '502';
         if (isTempHum && !portField.value) portField.value = '502';
         if (isSnmp) {
@@ -940,7 +1107,9 @@ window.showAddDataSourceForm = async function (equipmentId, editSource = null) {
     // Robust template population
     const options = parsingConfig.map(p => {
       const isSelected = editSource && String(editSource.parsing_id) === String(p.id);
-      return `<option value="${p.id}" ${isSelected ? 'selected' : ''}>${p.name}</option>`;
+      const category = p.category || '';
+      const fileName = p.files ? String(p.files).split('/').pop() : '';
+      return `<option value="${escapeSelectHtml(p.id)}" data-category="${escapeSelectHtml(category)}" data-file="${escapeSelectHtml(fileName)}" ${isSelected ? 'selected' : ''}>${escapeSelectHtml(p.name || p.id)}</option>`;
     });
 
     templateSelect.innerHTML = '<option value="">Pilih Template</option>' + options.join('');
@@ -949,6 +1118,9 @@ window.showAddDataSourceForm = async function (equipmentId, editSource = null) {
     if (editSource && editSource.parsing_id) {
       templateSelect.value = editSource.parsing_id;
     }
+
+    // Ubah select native menjadi dropdown yang bisa dicari
+    setupSearchableSelect(templateSelect);
 
     console.log(`[UI] Populated ${options.length} options into template selector`);
     // Ensure initial UI state follows current template selection (important for edit mode)
