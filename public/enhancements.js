@@ -1943,7 +1943,7 @@
             if (!status) {
                 status = rd.status === 'ALARM' ? 'Alarm' : (rd.connected ? 'Normal' : 'Disconnect');
             }
-            const statusColors = { Normal: '#00ff88', Alarm: '#ff3355', Warning: '#ffcc00', Disconnect: '#3a5a7a' };
+            const statusColors = { Normal: '#00ff88', Alarm: '#ff3355', Offline: '#ff3355', Warning: '#ffcc00', Disconnect: '#3a5a7a' };
             const sc = statusColors[status] || '#3a5a7a';
             const loggedAtVal = rd._logged_at || rootLoggedAt;
             const loggedAt = loggedAtVal

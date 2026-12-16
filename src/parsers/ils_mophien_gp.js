@@ -54,6 +54,10 @@ class IlsMophienGpParser extends BaseParser {
         this._frequency = '—';
         this._lastHeartbeat = null;
         this._hasReceivedData = false;
+        this._frameCount = 0;
+        this._crcFailCount = 0;
+        this._decodedParamCount = 0;
+        this._unknownRegCount = 0;
 
         // Inisialisasi awal null (tanpa data dummy sebelum paket telemetry diterima)
         this._mon1 = {
@@ -109,6 +113,21 @@ class IlsMophienGpParser extends BaseParser {
         this._buf = Buffer.alloc(0);
     }
 
+    /**
+     * Statistik ringkas untuk memastikan data benar-benar masuk.
+     * frames = frame valid (CRC OK), crcFail = frame ditolak CRC.
+     */
+    getDiagnostics() {
+        return {
+            frames: this._frameCount,
+            crcFail: this._crcFailCount,
+            params: this._decodedParamCount,
+            unknownRegs: this._unknownRegCount,
+            hasData: this._hasReceivedData,
+            lastFrameAt: this._lastHeartbeat
+        };
+    }
+
     getPollRequests() {
         return [
             Buffer.from([0x01, 0x02, 0xc5, 0x35, 0x17, 0x8b, 0x1a, 0x0e, 0x01, 0x03, 0xab, 0x39])
@@ -151,20 +170,35 @@ class IlsMophienGpParser extends BaseParser {
                         j++;
                     }
 
-                    if (foundEnd && (j + 2) <= this._buf.length) {
+                    if (foundEnd) {
+                        // ETX sudah ketemu tetapi 2 byte CRC belum lengkap (frame terpotong
+                        // di batas segmen TCP). Tahan buffer dan tunggu chunk berikutnya.
+                        // Sebelumnya start marker ikut terbuang sehingga frame hilang total.
+                        if ((j + 2) > this._buf.length) {
+                            break;
+                        }
+
                         const expectedCrc = this._buf.readUInt16LE(j);
                         const frameForCrc = this._buf.slice(i, j);
 
                         if (crc16_aug_ccitt(frameForCrc) === expectedCrc) {
                             const plain = unmaskPayload(Buffer.from(bodyBytes));
                             if (plain && plain.length >= 6) {
+                                this._frameCount++;
                                 this._hasReceivedData = true;
                                 this._decodeFrame(plain);
+                            } else {
+                                this._crcFailCount++;
                             }
+                        } else {
+                            this._crcFailCount++;
                         }
                         i = j + 2;
                         continue;
-                    } else if (!foundEnd && j >= this._buf.length - 1) {
+                    }
+
+                    // Frame belum lengkap — simpan sejak awal frame, jangan dibuang
+                    if (j >= this._buf.length - 1) {
                         break;
                     }
                 }
@@ -362,8 +396,11 @@ class IlsMophienGpParser extends BaseParser {
                 break;
             }
             default:
+                this._unknownRegCount++;
                 return;
         }
+
+        this._decodedParamCount++;
 
         if (paramName && displayVal) {
             const rowKey = `${chName} ${paramName}`;

@@ -3,7 +3,49 @@
 Semua perubahan penting pada aplikasi cabang dicatat di sini.
 Format versi mengikuti SemVer: `major.minor.patch`.
 
-## Unreleased — 2026-12-14
+## v1.2.0 — 2026-12-16
+
+### ILS Mophien LLZ / GP / T-DME — Data Hilang & Interface Otomatis
+
+- **Penyebab data hilang #1 (parser)**: jika ETX dan 2 byte CRC jatuh di segmen TCP
+  berbeda, frame dibuang total karena start marker ikut tergeser. Buffer kini ditahan
+  sampai CRC lengkap (`ils_mophien_llz.js`, `ils_mophien_gp.js`, `dme_mophien_tdme.js`).
+- **Penyebab data hilang #2 (sniffer)**: payload tiap paket dipotong mulai byte
+  `01 02` pertama, sehingga sisa frame yang berlanjut ke paket berikutnya hilang.
+  Sekarang payload TCP diekstrak dari header Ethernet/IP/TCP (VLAN, IPv6, `-i any`).
+- Output `tcpdump` kini di-buffer per baris sehingga hex yang terpotong antar chunk
+  tidak menghasilkan paket rusak.
+- **Interface capture otomatis**: prioritas subnet IP perangkat → default route → NIC
+  aktif (wired diprioritaskan). `network_interface` pada data source menjadi manual
+  override opsional dan divalidasi; jika tidak ditemukan, otomatis fallback dan
+  alasannya ditulis ke log.
+- Log kesehatan **`[LLZ-SNIFFER]`** tiap 10 detik: paket/byte, frame OK, CRC gagal,
+  jumlah parameter, register tak dikenal, serta `dropped by kernel` dari tcpdump.
+- Peringatan otomatis saat 0 paket (30 detik), capture mati berulang, izin capture
+  kurang, atau interface manual salah.
+- Watchdog data basi (`SNIFFER_STALE_MS`, default 60 detik): source ditandai
+  `Offline` (ping tetap Normal) agar dashboard tidak menampilkan nilai lama seolah hidup.
+- Alat diagnosa baru: `bun scripts/diagnose-mophien.js` (`npm run diagnose:mophien`).
+  Panduan: `Dokumentasi/PANDUAN_CAPTURE_ILS_MOPHIEN.md`.
+
+### Status Alat — Offline vs Disconnect
+
+- Aturan status diseragamkan: **ping Normal + data kosong = `Offline` (merah)**,
+  sedangkan `Disconnect` (abu-abu) hanya jika host benar-benar tidak terjangkau.
+- Sebelumnya lapisan data (`db/database.js`) menimpa semua source yang datanya
+  basi (> 4 menit) menjadi `Disconnect` tanpa melihat ping, sehingga alat yang
+  masih hidup tampil abu-abu. Sekarang status ditentukan dari cache ping terakhir
+  (`src/utils/ping_status_cache.js`): `Offline` jika ping Normal, `Disconnect` jika gagal.
+- Watchdog (`src/server.ts`) tidak lagi mempertahankan status lama untuk parser
+  Mophien LLZ/GP ketika data berhenti; DME Mophien T-DME kini mengikuti aturan yang
+  sama (sebelumnya bisa menjadi `Alarm`).
+- Watchdog sniffer Mophien juga menandai `Offline`/`Disconnect` walaupun frame belum
+  pernah diterima sama sekali (dihitung sejak capture dimulai), tidak hanya setelah
+  ada data.
+- `/api/equipment/stats` mengembalikan hitungan `offline`; kartu **Offline** pada
+  dashboard menampilkan total `Offline + Alert`, sehingga angka tetap konsisten.
+- Warna status `Offline` disamakan (merah) pada peta, badge detail, kartu peralatan,
+  dan source pill; `Disconnect` tetap abu-abu.
 
 ### Data Source — Dropdown Pencarian Template Parsing
 

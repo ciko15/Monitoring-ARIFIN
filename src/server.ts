@@ -137,6 +137,30 @@ const SHOULD_START_PROCESSOR = SERVICE_ROLE === 'all' || SERVICE_ROLE === 'proce
 const SERVICE_STARTED_AT = Date.now();
 const STARTUP_WATCHDOG_GRACE_MS = parseInt(process.env.STARTUP_WATCHDOG_GRACE_MS || '') || 3 * 60 * 1000;
 
+/**
+ * Status untuk data source / alat yang datanya basi:
+ * - Offline    : ping Normal, tetapi data tidak masuk
+ * - Disconnect : perangkat benar-benar tidak terjangkau
+ *
+ * Hasil ping dicatat ke ping_status_cache agar lapisan data (db/database.js)
+ * memakai keputusan yang sama tanpa ping berulang di setiap refresh.
+ */
+async function resolveStaleStatus(ipToPing?: string | null): Promise<'Offline' | 'Disconnect'> {
+    if (!ipToPing) return 'Disconnect';
+    try {
+        const { pingHost } = require('./utils/network');
+        const { recordPingStatus } = require('./utils/ping_status_cache');
+        const pingRes = await pingHost(ipToPing, 4);
+        const alive = !!(pingRes && pingRes.alive);
+        recordPingStatus(ipToPing, alive);
+        return alive ? 'Offline' : 'Disconnect';
+    } catch (e) {
+        return 'Disconnect';
+    }
+}
+
+const THALES_STREAMING_PARSERS = ['ils_llz_thales421', 'ils_gp_thales421'];
+
 // Global State
 export const state = {
     snmpTemplatesCache: null as any,
@@ -313,10 +337,10 @@ async function checkEquipmentWatchdog() {
                         if (age > TIMEOUT_MS) {
                             const parserId = String(src._parser_id || item.parser_id || '').toLowerCase();
                             const category = String(item.category || item.sup_category || '').toLowerCase();
-                            
-                            // Jika parser adalah ILS streaming (ils_llz_thales421, ils_gp_thales421, ils_mophien_llz),
-                            // jangan dipaksa Disconnect/Offline oleh watchdog karena status dan stream-nya dipelihara langsung oleh TCP persistent listener
-                            if (parserId.includes('ils_llz_thales421') || parserId.includes('ils_gp_thales421') || parserId.includes('ils_mophien_llz') || parserId.includes('ils_mophien_gp')) {
+                            const ipToPing = src._ip || item.ip_address || null;
+
+                            // Thales 421: status & stream dipelihara langsung oleh TCP persistent listener
+                            if (THALES_STREAMING_PARSERS.some(p => parserId.includes(p))) {
                                 return src._status || 'Normal';
                             }
 
@@ -324,17 +348,10 @@ async function checkEquipmentWatchdog() {
                             if (parserId.includes('radar') || parserId.includes('adsb') || category.includes('radar') || category.includes('adsb')) {
                                 return 'Alarm';
                             }
-                            
-                            // For regular equipment, try ping
-                            const ipToPing = src._ip || item.ip_address || null;
-                            if (ipToPing) {
-                                try {
-                                    const { pingHost } = require('./utils/network');
-                                    const pingRes = await pingHost(ipToPing, 4);
-                                    if (pingRes && pingRes.alive) return 'Alarm';
-                                } catch (e) {}
-                            }
-                            return 'Disconnect';
+
+                            // Ping Normal + data kosong -> Offline (merah)
+                            // Ping gagal -> Disconnect (abu-abu)
+                            return await resolveStaleStatus(ipToPing);
                         }
                         return src._status || 'Normal';
                     }));
@@ -380,25 +397,13 @@ async function checkEquipmentWatchdog() {
                     if (now - lastUpdate > TIMEOUT_MS) {
                         const category = String(item.category || item.sup_category || '').toLowerCase();
                         const parserId = String(item.parser_id || '').toLowerCase();
-                        if (parserId.includes('ils_llz_thales421') || parserId.includes('ils_gp_thales421') || parserId.includes('ils_mophien_llz') || parserId.includes('ils_mophien_gp')) {
+                        if (THALES_STREAMING_PARSERS.some(p => parserId.includes(p))) {
                             // Pertahankan status saat ini (Normal)
                             finalStatus = item.status || 'Normal';
                         } else if (category.includes('radar') || category.includes('adsb')) {
                             finalStatus = 'Offline';
                         } else {
-                            const ipToPing = item.ip_address || null;
-                            if (ipToPing) {
-                                try {
-                                    const { pingHost } = require('./utils/network');
-                                    const pingRes = await pingHost(ipToPing, 4);
-                                    if (pingRes && pingRes.alive) finalStatus = 'Offline';
-                                    else finalStatus = 'Disconnect';
-                                } catch (e) {
-                                    finalStatus = 'Disconnect';
-                                }
-                            } else {
-                                finalStatus = 'Disconnect';
-                            }
+                            finalStatus = await resolveStaleStatus(item.ip_address || null);
                         }
                     }
                 } // Missing closing brace added here
@@ -423,6 +428,8 @@ async function checkEquipmentWatchdog() {
 function getAirportStatus(airportId: number, equipmentList: any[]) {
     if (!equipmentList || equipmentList.length === 0) return 'Normal';
     if (equipmentList.some(e => e.status === 'Alert')) return 'Alert';
+    // Offline = host hidup tapi data tidak masuk; perlakukan sebagai kondisi merah
+    if (equipmentList.some(e => e.status === 'Offline')) return 'Alert';
     if (equipmentList.some(e => e.status === 'Warning')) return 'Warning';
     if (equipmentList.some(e => e.status === 'Disconnect')) return 'Disconnect';
     return 'Normal';
@@ -708,6 +715,7 @@ const app = new Elysia()
                 normal: 0,
                 warning: 0,
                 alert: 0,
+                offline: 0,
                 disconnect: 0,
                 byCategory: {
                     Communication: 0,
@@ -725,6 +733,7 @@ const app = new Elysia()
                     if (status === 'normal') response.normal = parseInt(row.count) || 0;
                     else if (status === 'warning') response.warning = parseInt(row.count) || 0;
                     else if (status === 'alert') response.alert = parseInt(row.count) || 0;
+                    else if (status === 'offline') response.offline = parseInt(row.count) || 0;
                     else if (status === 'disconnect') response.disconnect = parseInt(row.count) || 0;
                 });
             }
@@ -742,7 +751,7 @@ const app = new Elysia()
         } catch (error: any) {
             console.error('[API] Error fetching equipment stats:', error);
             return {
-                total: 0, normal: 0, warning: 0, alert: 0, disconnect: 0,
+                total: 0, normal: 0, warning: 0, alert: 0, offline: 0, disconnect: 0,
                 byCategory: { Communication: 0, Navigation: 0, Surveillance: 0, 'Data Processing': 0, Support: 0 }
             };
         }

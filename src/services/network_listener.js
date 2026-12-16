@@ -9,6 +9,8 @@ const db = require('../../db/database');
 const EquipmentService = require('./equipment');
 const RawEventQueue = require('./raw_event_queue');
 const { SourceStatusGate } = require('./source_status_gate');
+const { recordPingStatus } = require('../utils/ping_status_cache');
+const { resolveCaptureInterface, listCaptureInterfaces, extractTcpPayload, TcpdumpHexStream } = require('../network/capture-interface');
 const { exec } = require('child_process');
 
 const RAW_DEBUG = String(process.env.RAW_DEBUG || 'false').toLowerCase() === 'true';
@@ -18,6 +20,12 @@ const _pingCache = new Map();
 const _pingInFlight = new Map(); // ip -> Promise<boolean>
 let _pingActiveCount = 0;
 const _pingQueue = [];
+
+function _setPingResult(ip, result) {
+    _pingCache.set(ip, { time: Date.now(), result });
+    // Bagikan ke lapisan data agar status Offline vs Disconnect konsisten
+    recordPingStatus(ip, result);
+}
 
 function _acquirePingSlot() {
     const maxConcurrent = parseInt(process.env.PING_MAX_CONCURRENT, 10) || 50;
@@ -63,7 +71,7 @@ async function checkIcmpPing(ip) {
                     if (settled) return;
                     settled = true;
                     try { if (child) child.kill(); } catch (e) { }
-                    _pingCache.set(ip, { time: Date.now(), result: false });
+                    _setPingResult(ip, false);
                     resolve(false);
                 }, 2500);
 
@@ -85,14 +93,14 @@ async function checkIcmpPing(ip) {
                             isAlive = !err && (out.includes('ttl=') || out.includes('bytes from') || out.includes('1 packets received') || out.includes('1 received'));
                         }
 
-                        _pingCache.set(ip, { time: Date.now(), result: isAlive });
+                        _setPingResult(ip, isAlive);
                         resolve(isAlive);
                     });
                 } catch (execErr) {
                     if (!settled) {
                         settled = true;
                         clearTimeout(killTimer);
-                        _pingCache.set(ip, { time: Date.now(), result: false });
+                        _setPingResult(ip, false);
                         resolve(false);
                     }
                 }
@@ -1454,9 +1462,13 @@ class NetworkListenerService {
     }
 
     /**
-     * Passive Sniffer untuk ILS Mophien LLZ Juanda.
-     * Menggunakan tcpdump atau tshark pada interface eth3 untuk menyadap paket port mirror
-     * tanpa pernah menghubunginya langsung (0% beban ke alat & tidak rebutan koneksi dengan PC Surabaya).
+     * Passive Sniffer untuk ILS Mophien LLZ/GP & DME Mophien T-DME.
+     * Menyadap paket dari port mirror/SPAN memakai tcpdump atau tshark tanpa
+     * pernah menghubungi perangkat (0% beban ke alat, tidak rebutan koneksi).
+     *
+     * Interface capture ditentukan otomatis dari IP perangkat (subnet -> default
+     * route -> NIC aktif). Nilai network_interface pada data source bersifat
+     * opsional sebagai manual override.
      */
     startIlsMophienSnifferListener(source) {
         const { spawn } = require('child_process');
@@ -1476,12 +1488,19 @@ class NetworkListenerService {
         const ParserModule = require('../parsers/' + moduleName);
         const parser = new ParserModule({ equipt_id, active_tx: activeTxCfg, ...extraCfg });
 
-        const iface = source.network_interface || 'eth3';
-        console.log(`[LLZ-SNIFFER] Initializing passive packet sniffer for ${name} on interface ${iface} (port ${port}, host ${ip_address})...`);
+        const manualIface = source.network_interface ? String(source.network_interface).trim() : '';
+        console.log(`[LLZ-SNIFFER] Initializing passive packet sniffer for ${name} (port ${port}, host ${ip_address}, network_interface=${manualIface || 'auto'})...`);
 
         let snifferProc = null;
         let isStopped = false;
         let restartTimer = null;
+        let statsTimer = null;
+        let staleTimer = null;
+        let interfaceInUse = null;
+        let consecutiveFastExits = 0;
+        let requestedIface = manualIface;
+        let startedAt = 0;
+        let firstCaptureStartAt = 0;
 
         const isWindows = process.platform === 'win32';
         const candidates = isWindows
@@ -1509,76 +1528,24 @@ class NetworkListenerService {
             }
         }
 
-        // Di Windows, nama interface bisa diatur lewat konfigurasi data source:
-        // misal: "5", "Ethernet 3", atau "eth3"
-        const resolveInterface = async () => {
-            if (!isWindows || !isTshark) {
-                return source.network_interface || 'eth3';
-            }
-            // Jika user langsung memasukkan angka indeks (misal: "5") di konfigurasi
-            if (source.network_interface && /^\d+$/.test(String(source.network_interface).trim())) {
-                return String(source.network_interface).trim();
-            }
-
-            const targetIfaceName = String(source.network_interface || 'Ethernet 3').toLowerCase().trim();
-
-            const { exec } = require('child_process');
-            return new Promise((resolve) => {
-                exec(`"${chosenTool}" -D`, { windowsHide: true }, (err, stdout) => {
-                    if (err || !stdout) {
-                        return resolve('5'); // Default langsung ke 5 (Ethernet 3)
-                    }
-                    console.log(`[LLZ-SNIFFER] Available capture interfaces:\n${stdout.trim()}`);
-                    const lines = stdout.split('\n').map(l => l.trim()).filter(Boolean);
-
-                    // Prioritas 1: Cocokkan persis nama kartu jaringan yang diminta oleh user jika ada (misal: "ethernet 2", "ethernet 4", dsb)
-                    if (targetIfaceName) {
-                        for (const line of lines) {
-                            const m = line.match(/^(\d+)\.\s*(.*)/);
-                            if (m) {
-                                const idx = m[1];
-                                const desc = m[2].toLowerCase();
-                                if (desc.includes(targetIfaceName)) {
-                                    return resolve(idx);
-                                }
-                            }
-                        }
-                    }
-
-                    // Prioritas 2: Cocokkan 'ethernet 3' (kabel default port mirror Surabaya)
-                    for (const line of lines) {
-                        const m = line.match(/^(\d+)\.\s*(.*)/);
-                        if (m) {
-                            const idx = m[1];
-                            const desc = m[2].toLowerCase();
-                            if (desc.includes('ethernet 3')) {
-                                return resolve(idx);
-                            }
-                        }
-                    }
-
-                    // Prioritas 3: Cocokkan sembarang ethernet yang aktif
-                    for (const line of lines) {
-                        const m = line.match(/^(\d+)\.\s*(.*)/);
-                        if (m) {
-                            const idx = m[1];
-                            const desc = m[2].toLowerCase();
-                            if (desc.includes('ethernet')) {
-                                return resolve(idx);
-                            }
-                        }
-                    }
-
-                    resolve('5'); // Fallback ke 5
-                });
-            });
-        };
-
+        // Interface capture ditentukan otomatis oleh resolveCaptureInterface():
+        // - network_interface diisi user (mis. "eth3", "Ethernet 3", "5") -> dipakai (manual override)
+        // - kosong -> deteksi otomatis: subnet IP perangkat, lalu default route, lalu interface aktif.
         const runSniffer = async () => {
             if (isStopped) return;
 
-            const iface = await resolveInterface();
-            console.log(`[LLZ-SNIFFER] Selected capture interface index: "${iface}"`);
+            const resolved = resolveCaptureInterface({
+                requested: requestedIface,
+                ipAddress: ip_address,
+                toolPath: chosenTool,
+                isTshark
+            });
+            const iface = resolved.iface;
+            interfaceInUse = iface;
+            console.log(`[LLZ-SNIFFER] ${name}: capture on "${iface}" — ${resolved.reason}`);
+            if (resolved.available && resolved.available.length > 0) {
+                console.log(`[LLZ-SNIFFER] ${name}: available capture interfaces:\n  ${resolved.available.join('\n  ')}`);
+            }
 
             // Filter capture: tangkap port TCP (38317) dan spesifik IP perangkat agar LLZ (10.62.3.20) dan GP (10.62.3.30) tidak saling tertukar
             const capturePort = port || 38317;
@@ -1611,6 +1578,8 @@ class NetworkListenerService {
                     stdio: ['ignore', 'pipe', 'pipe'],
                     windowsHide: true
                 });
+                startedAt = Date.now();
+                if (!firstCaptureStartAt) firstCaptureStartAt = startedAt;
 
                 this.activeListeners.add(id);
 
@@ -1627,89 +1596,181 @@ class NetworkListenerService {
                     }
                 } catch (e) { }
 
-                let tcpdumpHexBuf = '';
+                // Statistik untuk memastikan data benar-benar masuk (bukan sekadar TCP connect)
+                const stats = { packets: 0, bytes: 0, frames: 0, crcFail: 0, extractFail: 0 };
+                let zeroWindows = 0;
+                let lastWarnAt = 0;
 
-                snifferProc.stdout.on('data', async (data) => {
-                    const text = data.toString();
+                // Antrean berurutan: parser state harus diproses urut, tetapi pembacaan
+                // stdout tidak boleh diblokir oleh penyimpanan DB (mencegah packet drop).
+                let processChain = Promise.resolve();
+                const enqueueChunk = (chunk) => {
+                    if (!chunk || chunk.length === 0) return;
+                    processChain = processChain
+                        .then(() => this.handleIncomingData(source, chunk, parser))
+                        .catch(err => this._logThrottled('warn', `llz-sniffer:proc:${id}`, `[LLZ-SNIFFER] Process error ${name}: ${err.message}`, 30000));
+                };
+
+                let pendingStdout = '';
+                const tcpdumpStream = isTshark ? null : new TcpdumpHexStream();
+
+                snifferProc.stdout.on('data', (data) => {
+                    let text = '';
+                    try { text = data.toString(); } catch (e) { return; }
                     if (!text) return;
 
-                    if (isTshark) {
-                        const lines = text.split('\n');
-                        for (let line of lines) {
-                            line = line.trim();
-                            if (!line) continue;
-                            const parts = line.split('\t');
-                            let hexStr = '';
-                            if (parts.length >= 2) {
-                                const srcIp = parts[0].trim();
-                                // Jika source IP terdeteksi, pastikan hanya memproses paket dari IP perangkat yang sesuai
-                                if (ip_address && srcIp && srcIp !== ip_address) {
-                                    continue;
-                                }
-                                hexStr = parts[1].trim();
-                            } else {
-                                hexStr = parts[0].trim();
-                            }
+                    try {
+                        if (isTshark) {
+                            // Buffer per-baris: jangan proses baris yang terpotong antar chunk
+                            const lines = (pendingStdout + text).split('\n');
+                            pendingStdout = lines.pop();
 
-                            const payloads = hexStr.split(',');
-                            for (let payload of payloads) {
-                                payload = payload.replace(/[:\s]/g, '');
-                                if (payload.length >= 8 && payload.length % 2 === 0) {
-                                    const chunk = Buffer.from(payload, 'hex');
-                                    // Log jika paket data telemetry LLZ/GP tertangkap (throttled 15s)
-                                    if (chunk.includes(0x01) && chunk.includes(0x02)) {
-                                        this._logThrottled('log', `llz-sniffer:live-packet:${id}`, `[ILS-SNIFFER] Captured live packet (${chunk.length} bytes) for ${name} [${ip_address}] (streaming active)`, 15000);
+                            for (let line of lines) {
+                                line = line.trim();
+                                if (!line) continue;
+                                const parts = line.split('\t');
+                                let hexStr = '';
+                                if (parts.length >= 2) {
+                                    const srcIp = parts[0].trim();
+                                    // Hanya proses paket dari IP perangkat yang dikonfigurasi
+                                    if (ip_address && srcIp && srcIp !== ip_address) {
+                                        continue;
                                     }
-                                    await this.handleIncomingData(source, chunk, parser);
+                                    hexStr = parts[1].trim();
+                                } else {
+                                    hexStr = parts[0].trim();
                                 }
-                            }
-                        }
-                    } else {
-                        // tcpdump -xx output parser:
-                        // Baris diawali "0x0000:  0011 2233 4455 ..."
-                        // Pisahkan per packet header (baris yang dimulai tanpa spasi / IP ...)
-                        const lines = text.split('\n');
-                        for (const line of lines) {
-                            if (/^\s+0x[0-9a-fA-F]+:/.test(line)) {
-                                const hexOnly = line.replace(/^\s+0x[0-9a-fA-F]+:\s+/, '').replace(/\s+/g, '');
-                                tcpdumpHexBuf += hexOnly;
-                            } else if (line.includes('IP ') || line.includes('IP6 ')) {
-                                // Selesai 1 paket sebelumnya
-                                if (tcpdumpHexBuf.length > 108) {
-                                    // Ethernet (14 bytes = 28 hex) + IP header (20 bytes = 40 hex) + TCP header (~20-32 bytes = 40-64 hex)
-                                    // Cari signature framing ILS LLZ: 0x01 0x02 (STX)
-                                    const fullPacketBuf = Buffer.from(tcpdumpHexBuf, 'hex');
-                                    const stxIndex = fullPacketBuf.indexOf(Buffer.from([0x01, 0x02]));
-                                    if (stxIndex >= 0 && stxIndex < fullPacketBuf.length) {
-                                        const payloadChunk = fullPacketBuf.slice(stxIndex);
-                                        await this.handleIncomingData(source, payloadChunk, parser);
+
+                                const payloads = hexStr.split(',');
+                                for (let payload of payloads) {
+                                    payload = payload.replace(/[:\s]/g, '');
+                                    if (payload.length >= 2 && payload.length % 2 === 0) {
+                                        stats.packets++;
+                                        stats.bytes += payload.length / 2;
+                                        enqueueChunk(Buffer.from(payload, 'hex'));
                                     }
                                 }
-                                tcpdumpHexBuf = '';
+                            }
+                        } else {
+                            // tcpdump -xx: rakit hex per paket, lalu ambil payload TCP-nya.
+                            // (bukan dipotong mulai STX) supaya frame yang terbelah
+                            // antar segmen TCP tetap utuh.
+                            for (const pkt of tcpdumpStream.push(text)) {
+                                stats.packets++;
+                                stats.bytes += pkt.length;
+
+                                let payload = extractTcpPayload(pkt);
+                                if (!payload) {
+                                    // Header tidak dikenali (mis. linktype khusus): kirim
+                                    // paket utuh, parser akan melakukan resync sendiri.
+                                    payload = pkt;
+                                    stats.extractFail++;
+                                }
+                                enqueueChunk(payload);
                             }
                         }
+                    } catch (err) {
+                        this._logThrottled('warn', `llz-sniffer:parse:${id}`, `[LLZ-SNIFFER] Capture parse error ${name}: ${err.message}`, 30000);
                     }
                 });
 
+                // Laporan kesehatan capture tiap 10 detik (terlihat di pm2 logs)
+                if (statsTimer) clearInterval(statsTimer);
+                statsTimer = setInterval(() => {
+                    if (isStopped) return;
+                    const diag = typeof parser.getDiagnostics === 'function' ? parser.getDiagnostics() : {};
+                    const frames = (diag.frames || 0) - stats.frames;
+                    const crcFail = (diag.crcFail || 0) - stats.crcFail;
+                    stats.frames = diag.frames || 0;
+                    stats.crcFail = diag.crcFail || 0;
+
+                    if (stats.packets > 0) {
+                        zeroWindows = 0;
+                        console.log(`[LLZ-SNIFFER] ${name} | iface=${interfaceInUse} | 10s: ${stats.packets} pkt / ${stats.bytes} B | frame OK=${frames} CRC-fail=${crcFail} | total frame=${diag.frames || 0} param=${diag.params || 0} unknownReg=${diag.unknownRegs || 0}`);
+                    } else {
+                        zeroWindows++;
+                        // 3 window kosong (30 detik) -> kemungkinan interface/SPAN salah
+                        if (zeroWindows === 3 || (zeroWindows > 3 && Date.now() - lastWarnAt > 5 * 60 * 1000)) {
+                            lastWarnAt = Date.now();
+                            console.warn(`[LLZ-SNIFFER] ${name}: 0 paket dalam ${zeroWindows * 10}s pada iface "${interfaceInUse}" (filter: ${captureFilter}). ` +
+                                `Ping bisa normal tetapi data tidak mengalir jika port mirror/SPAN belum diarahkan ke NIC ini. ` +
+                                `Set network_interface pada data source bila perlu.`);
+                        }
+                    }
+                    if (stats.packets === 0 && stats.extractFail > 0) {
+                        console.warn(`[LLZ-SNIFFER] ${name}: ${stats.extractFail} paket tidak bisa dibaca sebagai TCP (dikirim utuh ke parser).`);
+                    }
+                    stats.packets = 0;
+                    stats.bytes = 0;
+                    stats.extractFail = 0;
+                }, 10000);
+                if (typeof statsTimer.unref === 'function') statsTimer.unref();
+
+                let lastStderr = '';
                 snifferProc.stderr.on('data', (data) => {
                     const msg = data.toString().trim();
                     if (!msg) return;
-                    if (msg.includes('Capturing on') || msg.includes('Packets captured') || msg.includes('listening on')) {
+                    lastStderr = msg;
+
+                    if (/Capturing on|Packets captured|listening on|verbose output suppressed/i.test(msg)) {
                         console.log(`[LLZ-SNIFFER] ${msg}`);
                         return;
+                    }
+                    if (/permission denied|you don't have permission|Operation not permitted/i.test(msg)) {
+                        console.error(`[LLZ-SNIFFER] ${name}: tidak punya izin capture. Jalankan service sebagai root/Administrator atau beri CAP_NET_RAW ke ${chosenTool}.`);
                     }
                     console.warn(`[LLZ-SNIFFER stderr] ${msg}`);
                 });
 
                 snifferProc.on('error', (err) => {
                     console.warn(`[LLZ-SNIFFER] Sniffer spawn error (${err.message}).`);
+                    // Tool capture tidak ada -> pakai jalur TCP langsung agar data tetap masuk
+                    if (err && err.code === 'ENOENT' && !isStopped) {
+                        isStopped = true;
+                        if (statsTimer) clearInterval(statsTimer);
+                        console.warn(`[LLZ-SNIFFER] ${name}: capture tool tidak ditemukan. Fallback ke koneksi TCP ${ip_address}:${port}.`);
+                        this.startBinaryTcpListener(source);
+                    }
                 });
 
                 snifferProc.on('close', (code) => {
-                    if (!isStopped) {
-                        console.log(`[LLZ-SNIFFER] Sniffer process exited with code ${code}. Restarting in 5s...`);
-                        restartTimer = setTimeout(runSniffer, 5000);
+                    if (statsTimer) {
+                        clearInterval(statsTimer);
+                        statsTimer = null;
                     }
+
+                    // Statistik kernel tcpdump: penting untuk membuktikan packet drop
+                    const capturedMatch = lastStderr.match(/(\d+)\s+packets captured/i);
+                    const droppedMatch = lastStderr.match(/(\d+)\s+packets dropped by kernel/i);
+                    if (capturedMatch || droppedMatch) {
+                        console.log(`[LLZ-SNIFFER] ${name}: captured=${capturedMatch ? capturedMatch[1] : '?'} dropped=${droppedMatch ? droppedMatch[1] : '0'}`);
+                    }
+                    if (droppedMatch && parseInt(droppedMatch[1], 10) > 0) {
+                        console.warn(`[LLZ-SNIFFER] ${name}: kernel tcpdump drop ${droppedMatch[1]} paket. Kurangi beban capture (filter) atau naikkan buffer (-B).`);
+                    }
+
+                    if (isStopped) return;
+
+                    // Deteksi interface salah: proses mati cepat berulang kali
+                    const aliveMs = startedAt > 0 ? (Date.now() - startedAt) : 0;
+                    if (aliveMs < 5000) {
+                        consecutiveFastExits++;
+                    } else {
+                        consecutiveFastExits = 0;
+                    }
+
+                    if (consecutiveFastExits >= 3 && requestedIface) {
+                        console.warn(`[LLZ-SNIFFER] ${name}: interface manual "${requestedIface}" gagal dipakai 3x. Beralih ke deteksi otomatis.`);
+                        requestedIface = '';
+                        consecutiveFastExits = 0;
+                    } else if (consecutiveFastExits >= 5) {
+                        consecutiveFastExits = 0;
+                        const available = listCaptureInterfaces(chosenTool, isTshark).map(e => e.raw);
+                        console.warn(`[LLZ-SNIFFER] ${name}: sniffer berhenti berulang. Interface tersedia:\n  ${available.join('\n  ') || '(tidak terbaca)'}`);
+                    }
+
+                    console.log(`[LLZ-SNIFFER] Sniffer process exited with code ${code} (${name}, iface=${interfaceInUse}). Restarting in 5s...`);
+                    restartTimer = setTimeout(runSniffer, 5000);
                 });
 
             } catch (err) {
@@ -1718,12 +1779,46 @@ class NetworkListenerService {
             }
         };
 
+        // Watchdog data basi — berjalan terus lintas restart sniffer.
+        // Ping Normal + tidak ada frame valid -> Offline (merah);
+        // ping gagal -> Disconnect (abu-abu). Tanpa ini dashboard bisa diam-diam
+        // menampilkan nilai lama seolah alat masih mengirim data.
+        const staleMs = parseInt(process.env.SNIFFER_STALE_MS || '', 10) || 60000;
+        staleTimer = setInterval(() => {
+            if (isStopped) return;
+            const diag = typeof parser.getDiagnostics === 'function' ? parser.getDiagnostics() : null;
+
+            // Jika belum pernah ada frame, hitung dari capture pertama kali dimulai
+            const lastFrameMs = diag && diag.lastFrameAt ? new Date(diag.lastFrameAt).getTime() : 0;
+            const referenceMs = lastFrameMs || firstCaptureStartAt;
+            if (!referenceMs) return;
+
+            const age = Date.now() - referenceMs;
+            if (age < staleMs) return;
+
+            this._logThrottled(
+                'warn',
+                `llz-sniffer:stale:${id}`,
+                `[LLZ-SNIFFER] ${name}: tidak ada frame valid selama ${Math.round(age / 1000)}s (iface=${interfaceInUse || 'belum terpilih'}).`,
+                60000
+            );
+            this._handleLogOutput(
+                source,
+                { data: {}, source: name, _ip: ip_address },
+                moduleName,
+                'Disconnect'
+            ).catch(() => { });
+        }, 15000);
+        if (typeof staleTimer.unref === 'function') staleTimer.unref();
+
         runSniffer();
 
         this._binaryTcpCleanup = this._binaryTcpCleanup || new Map();
         this._binaryTcpCleanup.set(id, () => {
             isStopped = true;
             if (restartTimer) clearTimeout(restartTimer);
+            if (statsTimer) clearInterval(statsTimer);
+            if (staleTimer) clearInterval(staleTimer);
             if (snifferProc) {
                 try { snifferProc.kill(); } catch (e) { }
             }

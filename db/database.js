@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { getStaleSourceStatus } = require('../src/utils/ping_status_cache');
 
 // --- JSON CONFIG PATHS ---
 const AIRPORT_CONFIG_PATH = path.join(__dirname, 'airport_config.json');
@@ -802,7 +803,8 @@ async function getAllEquipment(filters = {}) {
             ...placeholderData,
             radio_type: radioInfo ? radioInfo.radio_type : '—',
             is_rx: isRx,
-            _status: 'Disconnect',
+            // Belum ada data: ping Normal -> Offline, ping gagal -> Disconnect
+            _status: getStaleSourceStatus(src.ip_address),
             _logged_at: null,
             _parsing_id: 'vhf_marc_rse'
           };
@@ -814,7 +816,8 @@ async function getAllEquipment(filters = {}) {
           });
           mergedData[src.name] = {
             ...placeholderData,
-            _status: 'Disconnect', // Default until data arrives
+            // Belum ada data: ping Normal -> Offline, ping gagal -> Disconnect
+            _status: getStaleSourceStatus(src.ip_address),
             _logged_at: null,
             _parsing_id: src.parsing_id || null
           };
@@ -830,11 +833,13 @@ async function getAllEquipment(filters = {}) {
           const isTimedOut = (now - logTime) > (4 * 60 * 1000); // 4 minutes (consistent with watchdog)
 
           if (isTimedOut) {
-            // Timeout: mark the source disconnected but retain last known values.
+            // Timeout: pertahankan nilai terakhir, tetapi status ditentukan dari ping:
+            // ping Normal -> Offline (alat hidup, data tidak masuk), ping gagal -> Disconnect
+            const cfgSource = configSources.find(s => String(s.name) === String(sourceName));
             mergedData[sourceName] = {
               ...mergedData[sourceName],
               ...(log.data || {}),
-              _status: 'Disconnect',
+              _status: getStaleSourceStatus(cfgSource ? cfgSource.ip_address : null),
               _stale: true,
               _logged_at: log.logged_at
             };
@@ -959,6 +964,7 @@ async function getEquipmentStatsSummary() {
       { status: 'Normal', count: equipmentList.filter(e => e.status === 'Normal').length },
       { status: 'Warning', count: equipmentList.filter(e => e.status === 'Warning').length },
       { status: 'Alert', count: equipmentList.filter(e => e.status === 'Alert').length },
+      { status: 'Offline', count: equipmentList.filter(e => e.status === 'Offline').length },
       { status: 'Disconnect', count: equipmentList.filter(e => e.status === 'Disconnect').length }
     ],
     categories: [
@@ -990,7 +996,12 @@ async function getEquipmentById(id) {
     const template = PARSER_TEMPLATES[src.parsing_id] || PARSER_TEMPLATES['default'];
     const placeholder = {};
     template.forEach(k => { placeholder[k] = '-'; });
-    mergedData[src.name] = { ...placeholder, _status: 'Disconnect', _logged_at: null, _parsing_id: src.parsing_id };
+    mergedData[src.name] = {
+      ...placeholder,
+      _status: getStaleSourceStatus(src.ip_address),
+      _logged_at: null,
+      _parsing_id: src.parsing_id
+    };
   }
 
   // Overlay with real logs
@@ -1002,9 +1013,11 @@ async function getEquipmentById(id) {
       const isTimedOut = (now - logTime) > (4 * 60 * 1000); // 4 minutes
 
       if (isTimedOut) {
+        const cfgSource = configSources.find(s => String(s.name) === String(sourceName));
         mergedData[sourceName] = {
           ...mergedData[sourceName],
-          _status: 'Disconnect',
+          // Ping Normal -> Offline (data kosong), ping gagal -> Disconnect
+          _status: getStaleSourceStatus(cfgSource ? cfgSource.ip_address : null),
           _stale: true,
           _logged_at: log.logged_at,
           _parsing_id: log.parsing_id || mergedData[sourceName]._parsing_id
@@ -1029,6 +1042,13 @@ async function getEquipmentById(id) {
   }
 
   item.lastData = finalMergedData;
+
+  // Samakan status alat dengan agregasi source terbaru (Offline vs Disconnect)
+  const aggregatedStatus = computeEquipmentStatusFromLastData(finalMergedData, null);
+  if (aggregatedStatus) {
+    item.status = aggregatedStatus;
+  }
+
   return item;
 }
 

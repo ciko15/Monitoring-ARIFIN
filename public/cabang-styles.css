@@ -201,6 +201,10 @@
   border-left: 3px solid var(--monitoring-danger);
 }
 
+.equipment-card.status-offline {
+  border-left: 3px solid var(--monitoring-danger);
+}
+
 .equipment-card.status-disconnect {
   border-left: 3px solid var(--text-muted);
 }
@@ -241,6 +245,16 @@
 }
 
 .equipment-card.status-alert::before {
+  background: var(--monitoring-danger);
+  box-shadow: 0 0 15px var(--monitoring-danger);
+}
+
+.equipment-card.status-offline {
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.3);
+  animation: alertPulse 1.5s ease-in-out infinite;
+}
+
+.equipment-card.status-offline::before {
   background: var(--monitoring-danger);
   box-shadow: 0 0 15px var(--monitoring-danger);
 }
@@ -395,6 +409,12 @@
 }
 
 .equipment-status.alert {
+  background: rgba(239, 68, 68, 0.15);
+  color: var(--monitoring-danger);
+  box-shadow: var(--monitoring-glow-danger);
+}
+
+.equipment-status.offline {
   background: rgba(239, 68, 68, 0.15);
   color: var(--monitoring-danger);
   box-shadow: var(--monitoring-glow-danger);
@@ -2012,7 +2032,8 @@
 }
 
 .source-status-pill.alarm,
-.source-status-pill.fail {
+.source-status-pill.fail,
+.source-status-pill.offline {
   background: var(--monitoring-danger);
 }
 

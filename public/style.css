@@ -1530,6 +1530,12 @@ tbody tr:hover {
   color: #ef4444;
 }
 
+.status-badge.Offline,
+.status-badge.offline {
+  background: rgba(239, 68, 68, 0.2);
+  color: #ef4444;
+}
+
 .status-badge.Disconnect,
 .status-badge.disconnect {
   background: rgba(107, 114, 128, 0.2);
@@ -3831,6 +3837,10 @@ tr.child-airport {
   background: #ef4444;
 }
 
+.equipment-card.status-offline::before {
+  background: #ef4444;
+}
+
 .equipment-card.status-disconnect::before {
   background: #6b7280;
 }
@@ -3879,6 +3889,11 @@ tr.child-airport {
 }
 
 .equipment-status.alert {
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+}
+
+.equipment-status.offline {
   background: rgba(239, 68, 68, 0.1);
   color: #ef4444;
 }
@@ -4175,6 +4190,10 @@ tr.child-airport {
 }
 
 .status-alert {
+  color: #ef4444;
+}
+
+.status-offline {
   color: #ef4444;
 }
 

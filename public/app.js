@@ -1460,7 +1460,7 @@ async function loadEquipmentMarkers() {
           hasCoords = true;
           bounds.extend([lat, lng]);
 
-          const colors = { Normal: '#10b981', Warning: '#f59e0b', Alert: '#ef4444', Disconnect: '#6b7280' };
+          const colors = { Normal: '#10b981', Warning: '#f59e0b', Alert: '#ef4444', Offline: '#ef4444', Disconnect: '#6b7280' };
           const color = colors[item.status] || '#3b82f6';
 
           const markerHtml = `<div style="background-color: ${color}; width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid white; box-shadow: 0 0 8px rgba(0,0,0,0.4); cursor: pointer;"></div>`;
@@ -1514,7 +1514,7 @@ async function loadStats() {
     document.getElementById('totalEquipment').textContent = stats.total || 0;
     if (document.getElementById('normalEquipment')) document.getElementById('normalEquipment').textContent = stats.normal || 0;
     if (document.getElementById('warningEquipment')) document.getElementById('warningEquipment').textContent = stats.warning || 0;
-    if (document.getElementById('alertEquipment')) document.getElementById('alertEquipment').textContent = stats.alert || 0;
+    if (document.getElementById('alertEquipment')) document.getElementById('alertEquipment').textContent = (stats.offline || 0) + (stats.alert || 0);
     if (document.getElementById('disconnectEquipment')) document.getElementById('disconnectEquipment').textContent = stats.disconnect || 0;
 
     if (stats.byCategory) {
