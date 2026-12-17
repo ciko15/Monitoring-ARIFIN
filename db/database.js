@@ -105,7 +105,7 @@ const PARSER_TEMPLATES = {
     'ps_tx2_v5', 'ps_tx2_v15_pos', 'ps_tx2_v15_neg', 'ps_tx2_v24', 'ps_tx2_v54_battery',
     'ps_tx2_temp_in', 'ps_tx2_temp_out', 'ps_tx2_obs_lights',
   ],
-  'pm5560_modbus': ['VL1N', 'VL2N', 'VL3N', 'VL12', 'VL23', 'VL31', 'IL1', 'IL2', 'IL3', 'KW', 'KVAR', 'KVA', 'PF', 'HZ', 'KWH'],
+  'pm5560_modbus': ['VL1N', 'VL2N', 'VL3N', 'VLN_AVG', 'VL12', 'VL23', 'VL31', 'VLL_AVG', 'IL1', 'IL2', 'IL3', 'IN', 'I_AVG', 'KW', 'KVAR', 'KVA', 'PF', 'HZ', 'KWH', 'KWH_RECV', 'KVARH_DEL', 'KVARH_RECV', 'KVAH_DEL', 'KVAH_RECV'],
   'pm5350_modbus': ['connectivity', 'V_RN', 'V_SN', 'V_TN', 'V_RS', 'V_ST', 'V_TR', 'I_R', 'I_S', 'I_T', 'FREQ', 'KW', 'KVA', 'PF'],
   'smartlink_modbus': ['connectivity', 'overall_status', 'total_channels', 'closed_count', 'open_count', 'trip_count', 'alarm_count', 'disconnected_count', 'ch1_status', 'ch2_status', 'ch3_status', 'ch4_status', 'ch5_status', 'ch6_status', 'ch7_status', 'ch8_status'],
   'diris_a20': ['const_id', 'VLL_RS', 'VLL_ST', 'VLL_TR', 'VLN_R', 'VLN_S', 'VLN_T', 'Freq', 'ArusR', 'ArusS', 'ArusT', 'reg11', 'reg12', 'reg13', 'reg14', 'PF'],

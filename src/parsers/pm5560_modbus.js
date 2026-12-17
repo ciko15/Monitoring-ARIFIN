@@ -13,21 +13,30 @@ const BaseParser = require('./base');
  */
 
 const PARAMS = [
-    { key: 'VL12', addr: 3019, tid: 1  },
-    { key: 'VL23', addr: 3021, tid: 2  },
-    { key: 'VL31', addr: 3023, tid: 3  },
-    { key: 'VL1N', addr: 3027, tid: 4  },
-    { key: 'VL2N', addr: 3029, tid: 5  },
-    { key: 'VL3N', addr: 3031, tid: 6  },
-    { key: 'IL1',  addr: 2999, tid: 7  },
-    { key: 'IL2',  addr: 3001, tid: 8  },
-    { key: 'IL3',  addr: 3003, tid: 9  },
-    { key: 'KW',   addr: 3059, tid: 10 },
-    { key: 'KVAR', addr: 3067, tid: 11 },
-    { key: 'KVA',  addr: 3075, tid: 12 },
-    { key: 'PF',   addr: 3083, tid: 13 },
-    { key: 'HZ',   addr: 3109, tid: 14 },
-    { key: 'KWH',  addr: 3203, tid: 15 },
+    { key: 'VL12',       addr: 3019, tid: 1  },
+    { key: 'VL23',       addr: 3021, tid: 2  },
+    { key: 'VL31',       addr: 3023, tid: 3  },
+    { key: 'VLL_AVG',    addr: 3025, tid: 16 },
+    { key: 'VL1N',       addr: 3027, tid: 4  },
+    { key: 'VL2N',       addr: 3029, tid: 5  },
+    { key: 'VL3N',       addr: 3031, tid: 6  },
+    { key: 'VLN_AVG',    addr: 3035, tid: 17 },
+    { key: 'IL1',        addr: 2999, tid: 7  },
+    { key: 'IL2',        addr: 3001, tid: 8  },
+    { key: 'IL3',        addr: 3003, tid: 9  },
+    { key: 'IN',         addr: 3005, tid: 18 },
+    { key: 'I_AVG',      addr: 3009, tid: 19 },
+    { key: 'KW',         addr: 3059, tid: 10 },
+    { key: 'KVAR',       addr: 3067, tid: 11 },
+    { key: 'KVA',        addr: 3075, tid: 12 },
+    { key: 'PF',         addr: 3083, tid: 13 },
+    { key: 'HZ',         addr: 3109, tid: 14 },
+    { key: 'KWH',        addr: 2699, tid: 15 },
+    { key: 'KWH_RECV',   addr: 2701, tid: 20 },
+    { key: 'KVARH_DEL',  addr: 2707, tid: 21 },
+    { key: 'KVARH_RECV', addr: 2709, tid: 22 },
+    { key: 'KVAH_DEL',   addr: 2715, tid: 23 },
+    { key: 'KVAH_RECV',  addr: 2717, tid: 24 },
 ];
 
 // TID → key lookup
@@ -35,11 +44,14 @@ const TID_MAP = {};
 PARAMS.forEach(p => { TID_MAP[p.tid] = p.key; });
 
 const SANITY = {
-    VL1N: [100, 300], VL2N: [100, 300], VL3N: [100, 300],
-    VL12: [150, 500], VL23: [150, 500], VL31: [150, 500],
-    IL1: [-3000, 3000], IL2: [-3000, 3000], IL3: [-3000, 3000],
-    KW: [-1e6, 1e6], KVAR: [-1e6, 1e6], KVA: [0, 1e6],
-    PF: [-1.5, 1.5], HZ: [45, 65], KWH: [0, 1e9],
+    VL1N: [-1, 600], VL2N: [-1, 600], VL3N: [-1, 600], VLN_AVG: [-1, 600],
+    VL12: [-1, 600], VL23: [-1, 600], VL31: [-1, 600], VLL_AVG: [-1, 600],
+    IL1: [-3000, 3000], IL2: [-3000, 3000], IL3: [-3000, 3000], IN: [-3000, 3000], I_AVG: [-3000, 3000],
+    KW: [-1e6, 1e6], KVAR: [-1e6, 1e6], KVA: [-1, 1e6],
+    PF: [-1.5, 1.5], HZ: [45, 65],
+    KWH: [-1, 1e9], KWH_RECV: [-1, 1e9],
+    KVARH_DEL: [-1, 1e9], KVARH_RECV: [-1, 1e9],
+    KVAH_DEL: [-1, 1e9], KVAH_RECV: [-1, 1e9],
 };
 
 const POLL_INTERVAL  = 60000; // 60s — sama dengan REFRESH_SEC di pm_monitor.py
