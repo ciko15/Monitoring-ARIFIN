@@ -19,34 +19,34 @@ const TIMEOUT_MS = 5000; // 5 detik tanpa data = disconnect
 // ── Katalog Stasiun Radar MSSR Indonesia (SAC / SIC & Koordinat Geografis) ────
 const RADAR_STATIONS = {
     // Papua & Sekitarnya (SAC 32)
-    '50/12':  { name: 'Denpasar',  lat: -8.7482,  lon: 115.1672 }, // MSSR Denpasar Ngurah Rai (SAC 50 / SIC 12)
-    '50/012': { name: 'Denpasar',  lat: -8.7482,  lon: 115.1672 },
-    '50/8':   { name: 'Surabaya',  lat: -7.3798,  lon: 112.7874 }, // MSSR Surabaya Juanda (SAC 50 / SIC 8)
-    '50/008': { name: 'Surabaya',  lat: -7.3798,  lon: 112.7874 },
-    '32/153': { name: 'Timika',    lat: -4.5284,  lon: 136.8860 },
-    '32/15':  { name: 'Timika',    lat: -4.5284,  lon: 136.8860 }, // Transponder 2 Timika (SAC 32 / SIC 15)
-    '32/015': { name: 'Timika',    lat: -4.5284,  lon: 136.8860 },
-    '32/163': { name: 'Sentani',   lat: -2.5721,  lon: 140.5148 },
-    '32/160': { name: 'Biak',      lat: -1.1874,  lon: 136.1085 },
-    '32/154': { name: 'Merauke',   lat: -8.5204,  lon: 140.4183 },
-    '32/143': { name: 'Sorong',    lat: -0.9255,  lon: 131.1215 },
-    '32/169': { name: 'Nabire',    lat: -3.3683,  lon: 135.4969 },
-    '32/164': { name: 'Wamena',    lat: -4.0988,  lon: 138.9515 },
-    '32/179': { name: 'Manokwari', lat: -0.8920,  lon: 134.0500 },
-    '32/180': { name: 'Kaimana',   lat: -3.6450,  lon: 133.7430 },
+    '50/12': { name: 'Denpasar', lat: -8.7482, lon: 115.1672 }, // MSSR Denpasar Ngurah Rai (SAC 50 / SIC 12)
+    '50/012': { name: 'Denpasar', lat: -8.7482, lon: 115.1672 },
+    '50/8': { name: 'Surabaya', lat: -7.3798, lon: 112.7874 }, // MSSR Surabaya Juanda (SAC 50 / SIC 8)
+    '50/008': { name: 'Surabaya', lat: -7.3798, lon: 112.7874 },
+    '32/153': { name: 'Timika', lat: -4.5284, lon: 136.8860 },
+    '32/15': { name: 'Timika', lat: -4.5284, lon: 136.8860 }, // Transponder 2 Timika (SAC 32 / SIC 15)
+    '32/015': { name: 'Timika', lat: -4.5284, lon: 136.8860 },
+    '32/163': { name: 'Sentani', lat: -2.5721, lon: 140.5148 },
+    '32/160': { name: 'Biak', lat: -1.1874, lon: 136.1085 },
+    '32/154': { name: 'Merauke', lat: -8.5204, lon: 140.4183 },
+    '32/143': { name: 'Sorong', lat: -0.9255, lon: 131.1215 },
+    '32/169': { name: 'Nabire', lat: -3.3683, lon: 135.4969 },
+    '32/164': { name: 'Wamena', lat: -4.0988, lon: 138.9515 },
+    '32/179': { name: 'Manokwari', lat: -0.8920, lon: 134.0500 },
+    '32/180': { name: 'Kaimana', lat: -3.6450, lon: 133.7430 },
     // Pulau Lainnya (Surabaya, Jakarta, Makassar, Denpasar, Medan, dll)
-    '32/157': { name: 'Surabaya',  lat: -7.3798,  lon: 112.7874 },
-    '31/1':   { name: 'Jakarta',   lat: -6.1256,  lon: 106.6559 },
-    '31/001': { name: 'Jakarta',   lat: -6.1256,  lon: 106.6559 },
-    '31/2':   { name: 'Cengkareng',lat: -6.1256,  lon: 106.6559 },
-    '32/1':   { name: 'Makassar',  lat: -5.0616,  lon: 119.5540 },
-    '32/001': { name: 'Makassar',  lat: -5.0616,  lon: 119.5540 },
-    '32/2':   { name: 'Bali',      lat: -8.7482,  lon: 115.1672 },
-    '32/002': { name: 'Bali',      lat: -8.7482,  lon: 115.1672 },
-    '31/10':  { name: 'Medan',     lat: 3.6422,   lon: 98.8853 },
-    '31/010': { name: 'Medan',     lat: 3.6422,   lon: 98.8853 },
-    '31/20':  { name: 'Palembang', lat: -2.8986,  lon: 104.7003 },
-    '32/20':  { name: 'Balikpapan',lat: -1.2683,  lon: 116.8944 }
+    '32/157': { name: 'Surabaya', lat: -7.3798, lon: 112.7874 },
+    '31/1': { name: 'Jakarta', lat: -6.1256, lon: 106.6559 },
+    '31/001': { name: 'Jakarta', lat: -6.1256, lon: 106.6559 },
+    '31/2': { name: 'Cengkareng', lat: -6.1256, lon: 106.6559 },
+    '32/1': { name: 'Makassar', lat: -5.0616, lon: 119.5540 },
+    '32/001': { name: 'Makassar', lat: -5.0616, lon: 119.5540 },
+    '32/2': { name: 'Bali', lat: -8.7482, lon: 115.1672 },
+    '32/002': { name: 'Bali', lat: -8.7482, lon: 115.1672 },
+    '31/10': { name: 'Medan', lat: 3.6422, lon: 98.8853 },
+    '31/010': { name: 'Medan', lat: 3.6422, lon: 98.8853 },
+    '31/20': { name: 'Palembang', lat: -2.8986, lon: 104.7003 },
+    '32/20': { name: 'Balikpapan', lat: -1.2683, lon: 116.8944 }
 };
 
 // Fungsi pembantu untuk lookup koordinat radar berdasarkan nama atau SAC/SIC
@@ -77,14 +77,14 @@ function decodeCat034(data, radarName, radarLat, radarLon) {
         let offset = 3; // FSPEC starts at byte 3 (0-indexed)
         const fspec = [];
         let hasNext = true;
-        
+
         while (hasNext && offset < data.length) {
             const byte = data[offset];
             fspec.push(byte);
             offset++;
             hasNext = (byte & 0x01) !== 0; // Check FX bit
         }
-        
+
         const items = [];
         const bitMap = [0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02];
         fspec.forEach((byte, byteIndex) => {
@@ -94,7 +94,7 @@ function decodeCat034(data, radarName, radarLat, radarLon) {
                 }
             }
         });
-        
+
         const result = {
             radar: radarName,
             category: 34,
@@ -114,7 +114,7 @@ function decodeCat034(data, radarName, radarLat, radarLon) {
         // Read fields based on FSPEC
         for (const item of items) {
             if (offset >= data.length) break;
-            
+
             if (item === 1) {
                 // I034/010 - Data Source Identifier (2 bytes)
                 result.sac = data[offset];
@@ -149,11 +149,11 @@ function decodeCat034(data, radarName, radarLat, radarLon) {
                 let malfunctions = [];
                 let txStatus = 'Normal';
                 let channel = 'Ch A';
-                
+
                 while (ext && offset < data.length) {
                     let b = data[offset];
-                    statusVal.push(b.toString(16).padStart(2,'0'));
-                    
+                    statusVal.push(b.toString(16).padStart(2, '0'));
+
                     // Decode System Status (Eurocontrol ASTERIX CAT034 Standard)
                     // Byte 0: Primary Subfield (COM, PSR, SSR, MDS)
                     // Subfield COM (Common Subfield):
@@ -173,7 +173,7 @@ function decodeCat034(data, radarName, radarLat, radarLon) {
                         if (b & 0x40) txStatus = 'Degraded';
                         if (b & 0x20) txStatus = 'Tx Off';
                     }
-                    
+
                     ext = (b & 0x01) !== 0;
                     offset += 1;
                     byteIdx++;
@@ -238,7 +238,7 @@ function decodeCat034(data, radarName, radarLat, radarLon) {
                 }
             }
         }
-        
+
         return result;
     } catch (e) {
         return null;
@@ -411,9 +411,9 @@ function polarToLatLon(radarLat, radarLon, rangeNm, azimuthDeg) {
 // ── Decode 6-bit IA-5 string (Callsign I048/240) ──────────────────────────────
 function decode6BitString(bytes) {
     const chars = ' ???????????????' +
-                  ' 0123456789?????' +
-                  '?ABCDEFGHIJKLMNOP' +
-                  'QRSTUVWXYZ??????';
+        ' 0123456789?????' +
+        '?ABCDEFGHIJKLMNOP' +
+        'QRSTUVWXYZ??????';
     let str = '';
     let bitBuffer = 0;
     let bitCount = 0;
@@ -481,6 +481,7 @@ function decodeCat048(data, radarLat, radarLon) {
                 track_angle: null,
                 track_number: null,
                 time_of_day: null,
+                source_type: 'radar',
                 last_seen: Date.now()
             };
 
@@ -542,11 +543,17 @@ function decodeCat048(data, radarLat, radarLon) {
                         offset += 2;
                     }
                 } else if (item === 7) {
-                    // I048/130 Radar Plot Characteristics (variable)
+                    // I048/130 Radar Plot Characteristics (Compound item: 1+ primary subfield bytes, each bit 7..1 = 1 byte)
+                    let subfields = 0;
                     let ext = true;
                     while (ext && offset < maxLen) {
-                        ext = (data[offset++] & 0x01) !== 0;
+                        const sf = data[offset++];
+                        for (let b = 1; b <= 7; b++) {
+                            if (sf & (1 << b)) subfields++;
+                        }
+                        ext = (sf & 0x01) !== 0;
                     }
+                    offset += subfields;
                 } else if (item === 8) {
                     // I048/220 Aircraft Address (3 bytes Mode S)
                     if (offset + 3 <= maxLen) {
@@ -610,9 +617,16 @@ function decodeCat048(data, radarLat, radarLon) {
                 }
             }
 
-            if (target.id || target.range_nm !== null) {
+            if (target.id || target.range_nm !== null || (target.lat !== null && target.lon !== null)) {
                 if (!target.id) {
-                    target.id = target.squawk !== '—' ? `SQ${target.squawk}` : `TGT-${targets.length + 1}`;
+                    if (target.track_number !== null) {
+                        target.id = `TRK-${target.track_number}`;
+                    } else if (target.squawk !== '—') {
+                        const rTag = target.range_nm !== null ? Math.round(target.range_nm) : 'X';
+                        target.id = `SQ-${target.squawk}-${rTag}`;
+                    } else {
+                        target.id = `TGT-${targets.length + 1}`;
+                    }
                 }
                 targets.push(target);
             } else {
@@ -636,10 +650,10 @@ class AsterixRadarParser extends BaseParser {
      */
     constructor(opts = {}) {
         super(opts);
-        this._name      = opts.name     || opts.location || 'Unknown';
+        this._name = opts.name || opts.location || 'Unknown';
         let parsedLat = parseFloat(opts.lat);
         let parsedLon = parseFloat(opts.lon);
-        
+
         // 1. Coba cari dari nama stasiun atau SAC/SIC di opts
         if (isNaN(parsedLat) || isNaN(parsedLon) || (Math.abs(parsedLat) < 0.0001 && Math.abs(parsedLon) < 0.0001)) {
             // Coba lookup berdasarkan nama / SAC+SIC dari RADAR_STATIONS
@@ -658,15 +672,15 @@ class AsterixRadarParser extends BaseParser {
         } else {
             this._coordSource = 'datasource_config';
         }
-        this._lat       = parsedLat;
-        this._lon       = parsedLon;
+        this._lat = parsedLat;
+        this._lon = parsedLon;
         this._hasFixedCoord = this._coordSource === 'datasource_config';
-        this._timeout   = parseInt(opts.timeout_ms) || TIMEOUT_MS;
+        this._timeout = parseInt(opts.timeout_ms) || TIMEOUT_MS;
 
-        this._lastData  = null;
-        this._lastSeen  = null;
+        this._lastData = null;
+        this._lastSeen = null;
         this._connected = false;
-        
+
         // Simpan pesawat & target list dari CAT048
         this._lastTargetCount = 0;
         this._lastTargetsList = '';
@@ -828,7 +842,7 @@ class AsterixRadarParser extends BaseParser {
                 this._name = resolvedBySacSic.name;
                 this._coordSource = 'sac_sic_lookup';
             } else if (decoded.has_cat34_pos && decoded.lat && decoded.lon &&
-                       decoded.lat >= -12.0 && decoded.lat <= 7.0 && decoded.lon >= 94.0 && decoded.lon <= 142.0) {
+                decoded.lat >= -12.0 && decoded.lat <= 7.0 && decoded.lon >= 94.0 && decoded.lon <= 142.0) {
                 // Gunakan I034/120 jika berada dalam batas geografis Indonesia yang valid
                 this._lat = decoded.lat;
                 this._lon = decoded.lon;
@@ -839,7 +853,7 @@ class AsterixRadarParser extends BaseParser {
         }
 
 
-        this._lastData  = decoded;
+        this._lastData = decoded;
         this._connected = true;
 
         return this._buildResult();
@@ -876,34 +890,34 @@ class AsterixRadarParser extends BaseParser {
             success: this._connected,
             status,
             data: {
-                connectivity:     this._connected ? 'Connected' : 'Disconnected',
-                radar_name:       this._name,
-                sac:              this._lastData && this._lastData.sac !== null ? String(this._lastData.sac) : '—',
-                sic:              this._lastData && this._lastData.sic !== null ? String(this._lastData.sic) : '—',
-                radar_id:         this._lastData ? this._lastData.radar_id    : '—',
-                msg_type:         this._lastData ? this._lastData.msg_type    : '—',
-                time_of_day:      this._lastData ? this._lastData.time_of_day : '—',
-                sector_number:    this._lastData && this._lastData.sector_number !== null ? String(this._lastData.sector_number) : '—',
+                connectivity: this._connected ? 'Connected' : 'Disconnected',
+                radar_name: this._name,
+                sac: this._lastData && this._lastData.sac !== null ? String(this._lastData.sac) : '—',
+                sic: this._lastData && this._lastData.sic !== null ? String(this._lastData.sic) : '—',
+                radar_id: this._lastData ? this._lastData.radar_id : '—',
+                msg_type: this._lastData ? this._lastData.msg_type : '—',
+                time_of_day: this._lastData ? this._lastData.time_of_day : '—',
+                sector_number: this._lastData && this._lastData.sector_number !== null ? String(this._lastData.sector_number) : '—',
                 antenna_rotation: rotPeriod,
-                antenna_rpm:      antennaRpm,
-                power_status:     powerStatus,
-                system_config:    this._lastData ? this._lastData.system_config : '—',
-                system_status:    sysStatus,
-                lat:              String(this._lat),
-                lon:              String(this._lon),
-                last_cat034:      this._lastData ? this._lastData.last_cat034 : '—',
-                target_count:     String(this._lastTargetCount || targetsArray.length || 0),
-                targets_list:     this._lastTargetsList || '—', // Hanya list ID ringkas
-                targets_detail:   targetsArray,                // Data target lengkap untuk Canvas PPI Radar Scope
-                audit_data:       computeRadarAudit(targetsArray, this._lat, this._lon, this._name || 'radar_default'), // Data Audit Jangkauan Daya & Tilt Antena
-                rass_metrics:     getRassSummary(this._name || 'radar_default'), // Metrik RASS riil (Pd, Jitter, Miss Data, Coverage)
-                last_cat048:      this._lastCat048Time || '—',
-                data_source:      this._lastData ? this._lastData.data_source : '—'
+                antenna_rpm: antennaRpm,
+                power_status: powerStatus,
+                system_config: this._lastData ? this._lastData.system_config : '—',
+                system_status: sysStatus,
+                lat: String(this._lat),
+                lon: String(this._lon),
+                last_cat034: this._lastData ? this._lastData.last_cat034 : '—',
+                target_count: String(this._lastTargetCount || targetsArray.length || 0),
+                targets_list: this._lastTargetsList || '—', // Hanya list ID ringkas
+                targets_detail: targetsArray,                // Data target lengkap untuk Canvas PPI Radar Scope
+                audit_data: computeRadarAudit(targetsArray, this._lat, this._lon, this._name || 'radar_default'), // Data Audit Jangkauan Daya & Tilt Antena
+                rass_metrics: getRassSummary(this._name || 'radar_default'), // Metrik RASS riil (Pd, Jitter, Miss Data, Coverage)
+                last_cat048: this._lastCat048Time || '—',
+                data_source: this._lastData ? this._lastData.data_source : '—'
             },
-            alarms:          [],
-            warnings:        [],
+            alarms: [],
+            warnings: [],
             triggeredParams: [],
-            timestamp:       new Date().toISOString(),
+            timestamp: new Date().toISOString(),
         };
     }
 
@@ -922,8 +936,8 @@ class AsterixRadarParser extends BaseParser {
     }
 
     reset() {
-        this._lastData  = null;
-        this._lastSeen  = null;
+        this._lastData = null;
+        this._lastSeen = null;
         this._connected = false;
     }
 }

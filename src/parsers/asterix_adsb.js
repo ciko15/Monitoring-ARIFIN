@@ -361,6 +361,11 @@ function parseCat021Record(data, offset, totalLength, stationLat, stationLon) {
     };
 }
 
+function isValidIndonesiaCoord(lat, lon) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return false;
+    return lat >= -20 && lat <= 15 && lon >= 85 && lon <= 155;
+}
+
 function decodeCat021(data, stationLat = null, stationLon = null) {
     try {
         if (!data || data.length < 4) return null;
@@ -370,6 +375,7 @@ function decodeCat021(data, stationLat = null, stationLon = null) {
         if (data.length < totalLength || totalLength < 4) return null;
 
         const targets = [];
+        let invalidCoordCount = 0;
         let sac = 0;
         let sic = 0;
         let offset = 3;
@@ -378,14 +384,20 @@ function decodeCat021(data, stationLat = null, stationLon = null) {
         while (offset < totalLength) {
             const parsed = parseCat021Record(data, offset, totalLength, stationLat, stationLon);
             if (!parsed) break;
-            if (parsed.target) targets.push(parsed.target);
+            if (parsed.target) {
+                if (parsed.target.lat !== null && parsed.target.lon !== null && !isValidIndonesiaCoord(parsed.target.lat, parsed.target.lon)) {
+                    invalidCoordCount++;
+                } else {
+                    targets.push(parsed.target);
+                }
+            }
             if (sac === 0 && parsed.sac !== null && parsed.sac !== undefined) sac = parsed.sac;
             if (sic === 0 && parsed.sic !== null && parsed.sic !== undefined) sic = parsed.sic;
             if (!Number.isFinite(parsed.nextOffset) || parsed.nextOffset <= offset) break;
             offset = parsed.nextOffset;
         }
 
-        return { sac, sic, targets };
+        return { sac, sic, targets, invalidCoordCount };
     } catch (e) {
         return null;
     }
@@ -420,6 +432,7 @@ class AsterixAdsbParser extends BaseParser {
         this._lastData  = null;
         this._lastSeen  = null;
         this._connected = false;
+        this._recentTargets = new Map();
     }
 
     /**
@@ -439,8 +452,48 @@ class AsterixAdsbParser extends BaseParser {
             return null; // bukan untuk station ini — abaikan
         }
 
-        this._lastSeen  = Date.now();
+        const now = Date.now();
+        this._lastSeen  = now;
         this._connected = true;
+
+        if (!this._recentTargets) this._recentTargets = new Map();
+        for (const t of decoded.targets) {
+            if (!t || !t.id) continue;
+            const prev = this._recentTargets.get(t.id) || {};
+            const merged = {
+                ...prev,
+                ...t,
+                icao: t.icao || prev.icao || null,
+                callsign: t.callsign || prev.callsign || '',
+                squawk: (t.squawk && t.squawk !== '—') ? t.squawk : (prev.squawk || '—'),
+                fl: (t.fl !== null && t.fl !== undefined) ? t.fl : (prev.fl ?? null),
+                alt: (t.alt !== null && t.alt !== undefined) ? t.alt : (prev.alt ?? null),
+                speed: (t.speed !== null && t.speed !== undefined) ? t.speed : (prev.speed ?? null),
+                ground_speed_kt: (t.ground_speed_kt !== null && t.ground_speed_kt !== undefined) ? t.ground_speed_kt : (prev.ground_speed_kt ?? null),
+                heading: (t.heading !== null && t.heading !== undefined) ? t.heading : (prev.heading ?? null),
+                track_angle: (t.track_angle !== null && t.track_angle !== undefined) ? t.track_angle : (prev.track_angle ?? null),
+                source_type: 'adsb',
+                last_seen: now
+            };
+            this._recentTargets.set(t.id, merged);
+        }
+
+        // Bersihkan target > 30 detik
+        for (const [id, t] of this._recentTargets.entries()) {
+            if (now - (t.last_seen || 0) > 30000) {
+                this._recentTargets.delete(id);
+            }
+        }
+
+        const snapshotTargets = Array.from(this._recentTargets.values());
+        const withHdg = decoded.targets.filter(t => t.heading !== null && t.heading !== undefined).length;
+        const withSpd = decoded.targets.filter(t => t.speed !== null && t.speed !== undefined).length;
+        const sample = decoded.targets[0] ? { icao: decoded.targets[0].icao, lat: decoded.targets[0].lat, lon: decoded.targets[0].lon, alt: decoded.targets[0].alt, speed: decoded.targets[0].speed, heading: decoded.targets[0].heading } : null;
+        if (decoded.invalidCoordCount > 0) {
+            console.warn(`[ASTERIX] source=${this._name} cat=021 invalid_coord=${decoded.invalidCoordCount} sample_hex=${rawData.slice(0, 32).toString('hex')}`);
+        }
+        console.log(`[ASTERIX] source=${this._name} cat=021 records=${decoded.targets.length + (decoded.invalidCoordCount || 0)} targets=${snapshotTargets.length} valid_coord=${decoded.targets.length} invalid_coord=${decoded.invalidCoordCount || 0} with_heading=${withHdg} with_speed=${withSpd} sample=${JSON.stringify(sample)}`);
+
         this._lastData  = {
             station:         this._name,
             sac:             this._sac,
@@ -452,9 +505,9 @@ class AsterixAdsbParser extends BaseParser {
             lon:             this._lon,
             last_cat021:     new Date().toISOString(),
             data_source:     'asterix_cat021',
-            target_count:    decoded.targets.length,
-            targets:         decoded.targets,
-            targets_detail:  decoded.targets
+            target_count:    snapshotTargets.length,
+            targets:         snapshotTargets,
+            targets_detail:  snapshotTargets
         };
 
         return this._buildResult();
