@@ -18,9 +18,9 @@ function isEmsEnabled() {
     return String(process.env.EMS_ENABLED || 'true').toLowerCase() !== 'false';
 }
 
-const EMS_PUBLISH_TIMEOUT_MS = parsePositiveInt(process.env.EMS_PUBLISH_TIMEOUT_MS, 2000);
-const EMS_RETRY_BACKOFF_MS = parsePositiveInt(process.env.EMS_RETRY_BACKOFF_MS, 30000);
-const EMS_MAX_BACKOFF_MS = parsePositiveInt(process.env.EMS_MAX_BACKOFF_MS, 300000);
+const EMS_PUBLISH_TIMEOUT_MS = parsePositiveInt(process.env.EMS_PUBLISH_TIMEOUT_MS, 5000);
+const EMS_RETRY_BACKOFF_MS = parsePositiveInt(process.env.EMS_RETRY_BACKOFF_MS, 15000);
+const EMS_MAX_BACKOFF_MS = parsePositiveInt(process.env.EMS_MAX_BACKOFF_MS, 60000);
 const EMS_LOG_THROTTLE_MS = parsePositiveInt(process.env.LOG_THROTTLE_MS, 60000);
 
 function makeEmsError(code, message) {
@@ -210,7 +210,10 @@ async function connect() {
 
             return connection;
         } catch (error) {
+            try { if (connection) connection.close().catch(() => {}); } catch (_) {}
+            connection = null;
             connectPromise = null;
+            senders.clear();
             currentBackoffMs = currentBackoffMs
                 ? Math.min(currentBackoffMs * 2, EMS_MAX_BACKOFF_MS)
                 : EMS_RETRY_BACKOFF_MS;

@@ -5,6 +5,12 @@ Format versi mengikuti SemVer: `major.minor.patch`.
 
 ## v1.2.0 — 2026-12-16
 
+### EMS Solace — Auto-Reconnect & Pembersihan Socket Gantung (`src/connection/ems.js`)
+
+- **Timeout koneksi WAN lebih toleran**: `EMS_PUBLISH_TIMEOUT_MS` dinaikkan dari `2000 ms` menjadi `5000 ms` agar latensi jaringan cabang tidak memicu false timeout.
+- **Jeda reconnect lebih cepat**: `EMS_RETRY_BACKOFF_MS` diturunkan dari `30s` menjadi `15s` dan `EMS_MAX_BACKOFF_MS` dari `300s` (5 menit) menjadi `60s`, sehingga pengiriman ke pusat pulih otomatis lebih cepat setelah jaringan normal kembali.
+- **Pembersihan socket half-open saat timeout**: saat `connect()` gagal/timeout, objek koneksi dan daftar `senders` langsung ditutup dan di-reset agar tidak menggantung sampai perlu restart PM2.
+
 ### ILS Mophien LLZ / GP / T-DME — Data Hilang & Interface Otomatis
 
 - **Penyebab data hilang #1 (parser)**: jika ETX dan 2 byte CRC jatuh di segmen TCP
