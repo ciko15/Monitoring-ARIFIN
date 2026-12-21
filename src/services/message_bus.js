@@ -60,18 +60,23 @@ async function publishEquipmentTelemetry(datalog, equipment = {}, options = {}) 
 
     if (lastSent && !options.bypassThrottle && !isStatusTransition) {
         const timeSinceLastSent = now - lastSent.time;
-        // Hard throttle: Never publish more often than every 5 seconds, even if data changes
-        if (timeSinceLastSent < HARD_THROTTLE_INTERVAL_MS) {
-            return Promise.resolve(null);
-        }
-        // Dynamic throttle interval based on branch setting if available, default to 30s
+        const parsingId = datalog.source_parsing_id || datalog.parsing_id || (datalog.data && datalog.data._parsing_id) || '';
+        const isAsterix = parsingId === 'asterix_radar' || parsingId === 'asterix_adsb';
+        let hardLimitMs = isAsterix ? 1000 : HARD_THROTTLE_INTERVAL_MS;
         let maxThrottleMs = THROTTLE_INTERVAL_MS;
         try {
             const profile = await getBranchProfile();
-            if (profile && profile.emsTelemetryIntervalSeconds) {
+            if (isAsterix && profile && profile.emsAsterixIntervalMs) {
+                hardLimitMs = Math.max(500, Number(profile.emsAsterixIntervalMs));
+            } else if (profile && profile.emsTelemetryIntervalSeconds) {
                 maxThrottleMs = Math.max(5000, Number(profile.emsTelemetryIntervalSeconds) * 1000);
             }
         } catch (_) {}
+
+        // Hard throttle: Never publish more often than hardLimitMs, even if data changes
+        if (timeSinceLastSent < hardLimitMs) {
+            return Promise.resolve(null);
+        }
 
         // Delta-sync: skip if data is identical and interval hasn't passed
         if (lastSent.hash === payloadHash && timeSinceLastSent < maxThrottleMs) {

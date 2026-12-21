@@ -68,30 +68,26 @@ function buildCat021Packet(records) {
 
 function buildCat021Record({ sac = 32, sic = 160, lat = -1.1874, lon = 136.1085, use131 = false, icao = 0x8A1234, fl = 310, gsKt = 420, hdgDeg = 115 }) {
     const chunks = [];
-    // Byte 1: 010(0x80), 130(0x04) or 131(0x02), FX=1(0x01)
-    const f1 = 0x80 | (use131 ? 0x02 : 0x04) | 0x01;
-    // Byte 2: 080(0x10), FX=1(0x01)
-    const f2 = 0x10 | 0x01;
-    // Byte 3: 145(0x02), FX=1(0x01)
-    const f3 = 0x02 | 0x01;
-    // Byte 4: 160(0x08), FX=0
-    const f4 = 0x08;
+    // Edition 0.23/0.26 FSPEC:
+    // Byte 1: 010(0x80), 030(0x20), 130(0x10 if !use131), 080(0x08), FX=1(0x01)
+    const f1 = 0x80 | 0x20 | (!use131 ? 0x10 : 0x00) | 0x08 | 0x01;
+    // Byte 2: 145(0x20), FX=1(0x01)
+    const f2 = 0x20 | 0x01;
+    // Byte 3: 160(0x40), FX=1(0x01)
+    const f3 = 0x40 | 0x01;
+    // Byte 4: 131(0x02 if use131), FX=0
+    const f4 = use131 ? 0x02 : 0x00;
     chunks.push(Buffer.from([f1, f2, f3, f4]));
 
     // 010
     chunks.push(Buffer.from([sac, sic]));
-    // 130 or 131
+    // 030
+    chunks.push(Buffer.from([0x10, 0x20, 0x30]));
+    // 130
     if (!use131) {
         const pos = Buffer.alloc(6);
-        const latRaw = Math.round((lat * 8388608) / 180);
-        const lonRaw = Math.round((lon * 8388608) / 180);
-        pos.writeIntBE(latRaw, 0, 3);
-        pos.writeIntBE(lonRaw, 3, 3);
-        chunks.push(pos);
-    } else {
-        const pos = Buffer.alloc(8);
-        pos.writeInt32BE(Math.round((lat * 1073741824) / 180), 0);
-        pos.writeInt32BE(Math.round((lon * 1073741824) / 180), 4);
+        pos.writeIntBE(Math.round((lat * 8388608) / 180), 0, 3);
+        pos.writeIntBE(Math.round((lon * 8388608) / 180), 3, 3);
         chunks.push(pos);
     }
     // 080
@@ -105,6 +101,13 @@ function buildCat021Record({ sac = 32, sic = 160, lat = -1.1874, lon = 136.1085,
     vel.writeUInt16BE(Math.round(gsKt / (3600 / 16384)), 0);
     vel.writeUInt16BE(Math.round((hdgDeg * 65536) / 360) & 0xFFFF, 2);
     chunks.push(vel);
+    // 131
+    if (use131) {
+        const pos = Buffer.alloc(8);
+        pos.writeInt32BE(Math.round((lat * 1073741824) / 180), 0);
+        pos.writeInt32BE(Math.round((lon * 1073741824) / 180), 4);
+        chunks.push(pos);
+    }
 
     return Buffer.concat(chunks);
 }

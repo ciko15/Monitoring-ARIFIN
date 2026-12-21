@@ -3082,6 +3082,10 @@ window.loadEmsSettings = async function () {
       if (intervalInput) {
         intervalInput.value = (data && data.emsTelemetryIntervalSeconds) ? data.emsTelemetryIntervalSeconds : 30;
       }
+      const asterixInput = document.getElementById('emsAsterixIntervalInput');
+      if (asterixInput) {
+        asterixInput.value = (data && data.emsAsterixIntervalMs) ? (Number(data.emsAsterixIntervalMs) / 1000) : 1;
+      }
     }
   } catch (err) {
     console.error('Failed to load EMS settings:', err);
@@ -3106,6 +3110,14 @@ window.saveEmsSettings = async function () {
     return;
   }
 
+  const asterixInput = document.getElementById('emsAsterixIntervalInput');
+  const asterixSec = asterixInput ? parseFloat(asterixInput.value) : 1;
+  if (isNaN(asterixSec) || asterixSec < 0.5) {
+    showToast('Interval Surveillance (Radar & ADS-B) minimal 0.5 detik.', 'warning');
+    return;
+  }
+  const asterixMs = Math.round(asterixSec * 1000);
+
   const origHtml = btn ? btn.innerHTML : '';
   if (btn) {
     btn.disabled = true;
@@ -3116,7 +3128,7 @@ window.saveEmsSettings = async function () {
     const res = await fetch('/api/config/branch-profile', {
       method: 'PUT',
       headers: getAuthHeaders(),
-      body: JSON.stringify({ emsTelemetryIntervalSeconds: seconds })
+      body: JSON.stringify({ emsTelemetryIntervalSeconds: seconds, emsAsterixIntervalMs: asterixMs })
     });
     const result = await res.json();
     if (res.ok && result.success) {

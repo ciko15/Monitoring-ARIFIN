@@ -41,9 +41,16 @@ for (const [name, ids] of Object.entries(ADSB_SAC_SIC)) {
     SIC_TO_STATION[ids.sic] = name;
 }
 
-// Urutan item FSPEC CAT021 edisi 2.1. Hanya item sebelum 170 yang diproses;
-// item setelah 170 tidak diperlukan untuk track display.
-const CAT021_ITEMS = [
+// Urutan item FSPEC CAT021 Edisi 0.23 / 0.26 (stream live ADS-B Papua).
+const CAT021_ITEMS_ED026 = [
+    ['010', '040', '030', '130', '080', '140', '090'],
+    ['210', '230', '145', '150', '151', '152', '155'],
+    ['157', '160', '165', '170', '095', '032', '200'],
+    ['020', '220', '146', '148', '110', '070', '131']
+];
+
+// Urutan item FSPEC CAT021 Edisi 2.1 (standar terbaru).
+const CAT021_ITEMS_ED21 = [
     ['010', '040', '161', '015', '071', '130', '131'],
     ['072', '150', '151', '080', '073', '074', '075'],
     ['076', '140', '090', '210', '070', '230', '145'],
@@ -100,7 +107,7 @@ function bearingDeg(lat1, lon1, lat2, lon2) {
 }
 
 // ── CAT021 Decoder (Position, velocity, identity) ────────────────────────────
-function parseCat021Record(data, offset, totalLength, stationLat, stationLon) {
+function parseCat021Record(data, offset, totalLength, stationLat, stationLon, itemMap = CAT021_ITEMS_ED026) {
     const fspec = [];
     while (offset < totalLength) {
         const byte = data[offset++];
@@ -112,7 +119,7 @@ function parseCat021Record(data, offset, totalLength, stationLat, stationLon) {
 
     const items = [];
     fspec.forEach((byte, byteIndex) => {
-        const names = CAT021_ITEMS[byteIndex] || [];
+        const names = itemMap[byteIndex] || [];
         names.forEach((name, bitIndex) => {
             if (byte & (0x80 >> bitIndex)) items.push(name);
         });
@@ -165,6 +172,7 @@ function parseCat021Record(data, offset, totalLength, stationLat, stationLon) {
                 case '015':
                     offset += 1;
                     break;
+                case '030':
                 case '071':
                     if (offset + 3 <= totalLength) {
                         const raw = (data[offset] << 16) | (data[offset + 1] << 8) | data[offset + 2];
@@ -366,6 +374,32 @@ function isValidIndonesiaCoord(lat, lon) {
     return lat >= -20 && lat <= 15 && lon >= 85 && lon <= 155;
 }
 
+function decodeCat021WithMap(data, totalLength, stationLat, stationLon, itemMap) {
+    const targets = [];
+    let invalidCoordCount = 0;
+    let sac = 0;
+    let sic = 0;
+    let offset = 3;
+
+    while (offset < totalLength) {
+        const parsed = parseCat021Record(data, offset, totalLength, stationLat, stationLon, itemMap);
+        if (!parsed) break;
+        if (parsed.target) {
+            if (parsed.target.lat !== null && parsed.target.lon !== null && !isValidIndonesiaCoord(parsed.target.lat, parsed.target.lon)) {
+                invalidCoordCount++;
+            } else {
+                targets.push(parsed.target);
+            }
+        }
+        if (sac === 0 && parsed.sac !== null && parsed.sac !== undefined) sac = parsed.sac;
+        if (sic === 0 && parsed.sic !== null && parsed.sic !== undefined) sic = parsed.sic;
+        if (!Number.isFinite(parsed.nextOffset) || parsed.nextOffset <= offset) break;
+        offset = parsed.nextOffset;
+    }
+
+    return { sac, sic, targets, invalidCoordCount };
+}
+
 function decodeCat021(data, stationLat = null, stationLon = null) {
     try {
         if (!data || data.length < 4) return null;
@@ -374,30 +408,18 @@ function decodeCat021(data, stationLat = null, stationLon = null) {
         const totalLength = (data[1] << 8) | data[2];
         if (data.length < totalLength || totalLength < 4) return null;
 
-        const targets = [];
-        let invalidCoordCount = 0;
-        let sac = 0;
-        let sic = 0;
-        let offset = 3;
-
-        // Satu data block CAT021 dapat berisi beberapa record target.
-        while (offset < totalLength) {
-            const parsed = parseCat021Record(data, offset, totalLength, stationLat, stationLon);
-            if (!parsed) break;
-            if (parsed.target) {
-                if (parsed.target.lat !== null && parsed.target.lon !== null && !isValidIndonesiaCoord(parsed.target.lat, parsed.target.lon)) {
-                    invalidCoordCount++;
-                } else {
-                    targets.push(parsed.target);
-                }
-            }
-            if (sac === 0 && parsed.sac !== null && parsed.sac !== undefined) sac = parsed.sac;
-            if (sic === 0 && parsed.sic !== null && parsed.sic !== undefined) sic = parsed.sic;
-            if (!Number.isFinite(parsed.nextOffset) || parsed.nextOffset <= offset) break;
-            offset = parsed.nextOffset;
+        // Coba Edisi 0.23/0.26 terlebih dahulu, lalu fallback ke Edisi 2.1 jika hasilnya lebih baik
+        const res026 = decodeCat021WithMap(data, totalLength, stationLat, stationLon, CAT021_ITEMS_ED026);
+        if (res026.targets.length > 0 && res026.invalidCoordCount === 0) {
+            return res026;
         }
 
-        return { sac, sic, targets, invalidCoordCount };
+        const res21 = decodeCat021WithMap(data, totalLength, stationLat, stationLon, CAT021_ITEMS_ED21);
+        if (res21.targets.length > res026.targets.length) {
+            return res21;
+        }
+
+        return res026;
     } catch (e) {
         return null;
     }

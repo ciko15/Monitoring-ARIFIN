@@ -428,7 +428,10 @@ async function getBranchProfile() {
     },
     emsTelemetryIntervalSeconds: (data && data.emsTelemetryIntervalSeconds !== undefined) 
       ? Number(data.emsTelemetryIntervalSeconds) 
-      : 30
+      : 30,
+    emsAsterixIntervalMs: (data && data.emsAsterixIntervalMs !== undefined)
+      ? Number(data.emsAsterixIntervalMs)
+      : 1000
   };
 }
 
@@ -450,6 +453,9 @@ async function updateBranchProfile(partialProfile) {
   };
   if (partialProfile.emsTelemetryIntervalSeconds !== undefined) {
     updated.emsTelemetryIntervalSeconds = Math.max(1, parseInt(partialProfile.emsTelemetryIntervalSeconds, 10) || 30);
+  }
+  if (partialProfile.emsAsterixIntervalMs !== undefined) {
+    updated.emsAsterixIntervalMs = Math.max(500, parseInt(partialProfile.emsAsterixIntervalMs, 10) || 1000);
   }
   await writeJson(BRANCH_PROFILE_PATH, updated);
   return updated;

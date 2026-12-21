@@ -3,6 +3,14 @@
 Semua perubahan penting pada aplikasi cabang dicatat di sini.
 Format versi mengikuti SemVer: `major.minor.patch`.
 
+## v1.2.1 — 2026-12-21
+
+### ASTERIX CAT048 / CAT021 & Interval Surveillance EMS
+
+- **CAT021 Dual-Edition FSPEC (`src/parsers/asterix_adsb.js`)**: mendukung otomatis Edisi `0.23/0.26` (stream ADS-B Papua) dan Edisi `2.1`, validasi koordinat wilayah Indonesia (`lat` -20..15, `lon` 85..155), serta retensi snapshot target 30 detik dengan pembaruan `last_seen`.
+- **CAT048 Compound `I048/130` & Identitas Stabil (`src/parsers/asterix_radar.js`)**: perbaikan offset *compound item* `I048/130` agar `I048/200` (`speed` & `heading`) terbaca akurat, ID sintetis stabil (`TRK-<track_number>` / `SQ-<squawk>-<range>`), dan retensi target 30 detik.
+- **Interval Pengiriman Surveillance (`src/services/message_bus.js`, `db/database.js`, `public/index.html`, `public/app.js`)**: penambahan pengaturan `emsAsterixIntervalMs` di menu Configure → Pengaturan Sinkronisasi & Interval EMS dengan default **1 detik** khusus untuk `asterix_radar` & `asterix_adsb`.
+
 ## v1.2.0 — 2026-12-16
 
 ### EMS Solace — Auto-Reconnect & Pembersihan Socket Gantung (`src/connection/ems.js`)
