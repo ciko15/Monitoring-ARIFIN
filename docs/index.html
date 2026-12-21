@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dokumentasi Monitoring ARIFIN</title>
+<style>
+  :root { --bg:#f8fafc; --card:#ffffff; --text:#0f172a; --muted:#475569; --line:#cbd5e1; --brand:#1d4ed8; --code:#f1f5f9; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; color:var(--text); background:var(--bg); }
+  header { background: linear-gradient(135deg,#0f172a,#1d4ed8); color:#fff; padding:30px 34px; }
+  header h1 { margin:0 0 6px; font-size:28px; }
+  header p { margin:0; opacity:.88; }
+  .layout { display:grid; grid-template-columns: 230px minmax(0,1fr); gap:22px; max-width:1400px; margin: 24px auto; padding: 0 22px; }
+  nav { position: sticky; top: 16px; align-self: start; background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; box-shadow:0 2px 8px rgba(15,23,42,.06); }
+  nav h3 { margin:0 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  nav a { display:block; padding:7px 9px; border-radius:7px; color:#1e293b; text-decoration:none; font-weight:600; }
+  nav a:hover { background:#eff6ff; color:var(--brand); }
+  nav .img-links { margin-top:12px; padding-top:10px; border-top:1px solid var(--line); font-size:12px; }
+  nav .img-links a { font-weight:400; padding:4px 6px; }
+  main { min-width:0; }
+  .doc-section { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:26px 30px; margin-bottom:22px; box-shadow:0 2px 8px rgba(15,23,42,.05); }
+  h1 { font-size:25px; margin:0 0 16px; padding-bottom:10px; border-bottom:2px solid #e2e8f0; }
+  h2 { font-size:20px; margin:28px 0 10px; }
+  h3 { font-size:16px; margin:22px 0 8px; }
+  p { margin:10px 0; }
+  a { color: var(--brand); }
+  code { background: var(--code); padding:2px 5px; border-radius:4px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+  pre { background:#0f172a; color:#e2e8f0; padding:14px 16px; border-radius:10px; overflow:auto; }
+  pre code { background:transparent; color:inherit; padding:0; }
+  figure { margin:18px 0; text-align:center; background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px; }
+  figure img { max-width:100%; height:auto; display:block; margin:0 auto; }
+  figcaption { margin-top:8px; font-size:12.5px; color:var(--muted); }
+  .table-wrap { overflow-x:auto; margin:14px 0; }
+  table { border-collapse:collapse; width:100%; font-size:13.5px; }
+  th, td { border:1px solid #cbd5e1; padding:7px 10px; text-align:left; vertical-align:top; }
+  th { background:#eff6ff; }
+  tr:nth-child(even) td { background:#f8fafc; }
+  hr { border:0; border-top:1px solid #e2e8f0; margin:24px 0; }
+  ul, ol { margin:8px 0 12px 22px; }
+  li { margin:4px 0; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } nav { position:static; } }
+  @media print { nav { display:none; } .layout { display:block; max-width:none; padding:0; } .doc-section { box-shadow:none; border:0; padding:10px 0; } header { background:#fff; color:#000; border-bottom:2px solid #000; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Dokumentasi Monitoring ARIFIN</h1>
+  <p>Versi 1.2.1 · Bun + ElysiaJS · Multi-protokol · Pusat–Cabang EMS Solace · Unit Test Suite</p>
+</header>
+<div class="layout">
+  <nav>
+    <h3>Dokumen</h3>
+    <a href="#readme">Ringkasan</a><a href="#fitur">Fitur</a><a href="#arsitektur">Arsitektur</a><a href="#api">API</a><a href="#parser">Parser</a><a href="#pengujian">Pengujian</a>
+    <div class="img-links">
+      <h3>Gambar / Diagram</h3>
+      <a href="images/arsitektur-overview.svg" target="_blank">Arsitektur aplikasi</a>
+      <a href="images/alur-data.svg" target="_blank">Alur data real-time</a>
+      <a href="images/status-keputusan.svg" target="_blank">Aturan status</a>
+      <a href="images/topologi-pesan.svg" target="_blank">Topologi pesan EMS</a>
+      <a href="images/cakupan-test.svg" target="_blank">Cakupan unit test</a>
+    </div>
+  </nav>
+  <main>
+    <section id="readme" class="doc-section"><h1>Dokumentasi Monitoring ARIFIN</h1><p>Direktori <code>docs/</code> berisi dokumentasi fitur, arsitektur, API, parser, dan panduan<br>pengujian unit untuk aplikasi Monitoring ARIFIN (versi 1.2.1).</p>
+<figure><img src="images/arsitektur-overview.svg" alt="Arsitektur Monitoring ARIFIN"><figcaption>Arsitektur Monitoring ARIFIN</figcaption></figure>
+<p><em>Gambar 1. Ringkasan arsitektur aplikasi. Sumber gambar: <code>docs/images/arsitektur-overview.svg</code> (versi PNG tersedia di <code>docs/images/arsitektur-overview.png</code>).</em></p>
+<h3 id="daftar-file-dokumentasi">Daftar File Dokumentasi</h3>
+<div class="table-wrap"><table><thead><tr><th>File</th><th>Isi</th></tr></thead><tbody><tr><td><a href="./FITUR.md">FITUR.md</a></td><td>Inventaris seluruh fitur aktif: dashboard, konfigurasi, sinkronisasi pusat-cabang, audit switch/server, activity log, network tools, parser multi-protokol, EMS/Solace, scheduler, penyimpanan, dan keamanan.</td></tr><tr><td><a href="./ARSITEKTUR.md">ARSITEKTUR.md</a></td><td>Struktur komponen, alur data, role runtime (<code>SERVICE_ROLE</code>, <code>PIPELINE_MODE</code>), daftar file konfigurasi di <code>db/</code>, serta pemetaan direktori.</td></tr><tr><td><a href="./API.md">API.md</a></td><td>Katalog endpoint HTTP Elysia (<code>src/server.ts</code>), payload umum, dan catatan autentikasi/sinkronisasi.</td></tr><tr><td><a href="./PARSER.md">PARSER.md</a></td><td>Daftar parser per peralatan/protokol, format data, field keluaran utama, dan mekanisme registrasi parser.</td></tr><tr><td><a href="./PENGUJIAN.md">PENGUJIAN.md</a></td><td>Panduan menjalankan unit test, struktur <code>tests/unit/</code>, matriks cakupan fitur, dan batasan pengujian offline.</td></tr><tr><td><a href="./DOKUMENTASI_LENGKAP.md">DOKUMENTASI_LENGKAP.md</a></td><td>Dokumen gabungan siap baca yang memuat ringkasan semua fitur + seluruh gambar diagram.</td></tr><tr><td><a href="./index.html">index.html</a></td><td>Halaman dokumentasi mandiri (buka langsung di browser) dengan diagram dan navigasi.</td></tr><tr><td><a href="./Dokumentasi-Monitoring-ARIFIN.docx">Dokumentasi-Monitoring-ARIFIN.docx</a></td><td>Versi dokumen Word dengan gambar diagram tertanam (<code>docs/images/*.png</code>).</td></tr></tbody></table></div>
+<h4 id="daftar-gambar">Daftar Gambar</h4>
+<div class="table-wrap"><table><thead><tr><th>Gambar</th><th>File SVG</th><th>File PNG</th></tr></thead><tbody><tr><td>Arsitektur aplikasi</td><td><code>images/arsitektur-overview.svg</code></td><td><code>images/arsitektur-overview.png</code></td></tr><tr><td>Alur data real-time</td><td><code>images/alur-data.svg</code></td><td><code>images/alur-data.png</code></td></tr><tr><td>Aturan penentuan status</td><td><code>images/status-keputusan.svg</code></td><td><code>images/status-keputusan.png</code></td></tr><tr><td>Topologi pesan EMS</td><td><code>images/topologi-pesan.svg</code></td><td><code>images/topologi-pesan.png</code></td></tr><tr><td>Cakupan unit test</td><td><code>images/cakupan-test.svg</code></td><td><code>images/cakupan-test.png</code></td></tr></tbody></table></div>
+<h3 id="daftar-dokumen">Daftar Dokumen</h3>
+<div class="table-wrap"><table><thead><tr><th>File</th><th>Isi</th></tr></thead><tbody><tr><td><a href="./FITUR.md">FITUR.md</a></td><td>Inventaris seluruh fitur aktif: dashboard, konfigurasi, sinkronisasi pusat-cabang, audit switch/server, activity log, network tools, parser multi-protokol, EMS/Solace, scheduler, penyimpanan, dan keamanan.</td></tr><tr><td><a href="./ARSITEKTUR.md">ARSITEKTUR.md</a></td><td>Struktur komponen, alur data, role runtime (<code>SERVICE_ROLE</code>, <code>PIPELINE_MODE</code>), daftar file konfigurasi di <code>db/</code>, serta pemetaan direktori.</td></tr><tr><td><a href="./API.md">API.md</a></td><td>Katalog endpoint HTTP Elysia (<code>src/server.ts</code>), payload umum, dan catatan autentikasi/sinkronisasi.</td></tr><tr><td><a href="./PARSER.md">PARSER.md</a></td><td>Daftar parser per peralatan/protokol, format data, field keluaran utama, dan mekanisme registrasi parser.</td></tr><tr><td><a href="./PENGUJIAN.md">PENGUJIAN.md</a></td><td>Panduan menjalankan unit test, struktur <code>tests/unit/</code>, matriks cakupan fitur, dan batasan pengujian offline.</td></tr></tbody></table></div>
+<h3 id="menjalankan-unit-test">Menjalankan Unit Test</h3>
+<pre><code># Semua unit test (Bun test runner)
+bun test tests/unit
+# atau
+npm test
+
+# Satu file test
+bun test tests/unit/parsers_nav.test.js
+
+# Script verifikasi lama yang tetap dipertahankan
+node test_ils_thales421_offline.js
+node test_switch_audit_postprocess.js
+node test_switch_audit_oids.js
+node test_activity_log.js
+node test_activity_publish.js
+node scripts/test_ils_limits.js</code></pre>
+<p>Unit test di <code>tests/unit/</code> tidak membutuhkan perangkat keras, broker Solace,<br>atau database eksternal. Beberapa modul yang memanggil jaringan/SNMP diganti<br>dengan stub/mock di dalam test.</p>
+<h3 id="catatan-versi">Catatan Versi</h3>
+<p>Perubahan terbaru (lihat <code>CHANGELOG.md</code>):</p>
+<ul><li><strong>v1.2.1</strong> — perbaikan ASTERIX CAT048/021 (compound <code>I048/130</code>, validasi</li></ul>
+<p>koordinat, retensi 30 detik) dan interval EMS surveillance 1 detik.</p>
+<ul><li><strong>v1.2.0</strong> — auto-reconnect EMS Solace, perbaikan kehilangan data ILS</li></ul>
+<p>Mophien, status <code>Offline</code> vs <code>Disconnect</code>, dropdown pencarian template,<br>  pagination menu Parsing.</p>
+<ul><li><strong>v1.1.x</strong> — Standby measurement ILS Thales, limitasi per parser, Switch Audit</li></ul>
+<p>OID configurable, Activity Log (SNMP trap &amp; syslog), dan dukungan pusat.</p></section>
+<section id="fitur" class="doc-section"><h1>Daftar Fitur Aplikasi</h1><p>Dokumen ini merangkum seluruh fitur yang tersedia pada aplikasi Monitoring<br>ARIFIN saat ini, termasuk lokasi implementasi utama dan unit test yang<br>mencakupnya.</p>
+<h3 id="1-dashboard-monitoring-real-time">1. Dashboard Monitoring Real-time</h3>
+<ul><li>Kanal status peralatan: <strong>Normal</strong>, <strong>Warning</strong>, <strong>Alert/Alarm</strong>, <strong>Offline</strong>,</li></ul>
+<p><strong>Disconnect</strong>.</p>
+<ul><li>Peta lokasi bandara dan peralatan dengan panel detail parameter real-time.</li><li>Kartu ringkasan statistik (<code>/api/equipment/stats</code>): total, normal, warning,</li></ul>
+<p>alert, offline, disconnect, dan jumlah per kategori (<code>Communication</code>,<br>  <code>Navigation</code>, <code>Surveillance</code>, <code>Data Processing</code>, <code>Support</code>).</p>
+<ul><li>Aturan agregasi status peralatan dari seluruh data source</li></ul>
+<p>(<code>aggregateSourceStatuses</code> / <code>computeEquipmentStatusFromLastData</code> di<br>  <code>db/database.js</code>):</p>
+<ul><li>ada <code>Alarm/Alert/Critical/Fail</code> → <strong>Alert</strong>;</li><li>ada <code>Warning</code> → <strong>Warning</strong>;</li><li>semua <code>Offline</code>/<code>Disconnect</code> → <strong>Offline</strong> jika ada <code>Offline</code>, selain itu</li></ul>
+<p><strong>Disconnect</strong>;</p>
+<ul><li>campuran <code>Normal</code> + <code>Offline/Disconnect</code> → <strong>Warning</strong>;</li><li>selain itu <strong>Normal</strong>.</li><li>Pembedaan <strong>Offline vs Disconnect</strong> memakai cache ping terakhir</li></ul>
+<p>(<code>src/utils/ping_status_cache.js</code>): host hidup tetapi data basi = <code>Offline</code><br>  (merah); host tidak terjangkau = <code>Disconnect</code> (abu-abu).</p>
+<ul><li>Data real-time dikirim melalui WebSocket (<code>src/websocket/server.js</code>) dan</li></ul>
+<p>endpoint REST <code>/api/equipment</code>, <code>/api/airports</code>.</p>
+<ul><li>Halaman utama: <code>public/index.html</code>, <code>public/app.js</code>, <code>public/enhancements.js</code>.</li></ul>
+<figure><img src="images/status-keputusan.svg" alt="Aturan penentuan status peralatan"><figcaption>Aturan penentuan status peralatan</figcaption></figure>
+<p><em>Gambar 4. Diagram keputusan agregasi status peralatan (Alert → Warning → Offline/Disconnect → Normal) dan aturan data basi.</em></p>
+<p>Test terkait: <code>tests/unit/core_utils.test.js</code> (agregasi status, ping cache,<br>threshold), <code>tests/unit/activity_log.test.js</code> (event aktivitas).</p>
+<h3 id="2-history-logs">2. History Logs</h3>
+<ul><li>Log per peralatan disimpan sebagai JSON Lines di</li></ul>
+<p><code>data/{YYYY-MM}/{DD}/{nama_peralatan}.log</code> oleh <code>src/utils/fileLogger.js</code>.</p>
+<ul><li>Fitur:</li><li>pencarian dan filter rentang tanggal (<code>GET /api/history-logs</code>);</li><li>agregasi grafik per timeframe <code>60m</code>, <code>24h</code>, <code>7d</code>, <code>30d</code>, <code>1y</code></li></ul>
+<p>(<code>GET /api/equipment/:id/chart/aggregated</code>);</p>
+<ul><li>auto-cleanup log lebih tua dari 2 hari setiap pukul 00:00 UTC</li></ul>
+<p>(<code>FileLogger.cleanupOldLogs</code>).</p>
+<ul><li>Endpoint riwayat juga tersedia untuk log peralatan di memori</li></ul>
+<p>(<code>GET /api/equipment/logs</code>).</p>
+<h3 id="3-master-data-configuration">3. Master Data Configuration</h3>
+<p>Menu <strong>Configuration</strong> mengelola berkas JSON di <code>db/</code> melalui <code>db/database.js</code>:</p>
+<div class="table-wrap"><table><thead><tr><th>Fitur</th><th>Endpoint utama</th><th>Penyimpanan</th></tr></thead><tbody><tr><td>Bandara / Cabang</td><td><code>/api/airports</code>, <code>/api/branches</code></td><td><code>db/airport_config.json</code></td></tr><tr><td>Equipment</td><td><code>/api/equipment</code></td><td><code>db/equipment_config.json</code></td></tr><tr><td>Data Source / Otentikasi</td><td><code>/api/otentication</code>, <code>/api/config/authentications</code></td><td><code>db/equipment_otentication_config.json</code></td></tr><tr><td>Limitation / Threshold</td><td><code>/api/limitations</code>, <code>/api/config/limitations</code></td><td><code>db/limitation_config.json</code></td></tr><tr><td>Parsing / Template Parser</td><td><code>/api/parsing-configs</code>, <code>/api/config/parsings</code></td><td><code>db/equipment_parsing_config.json</code></td></tr><tr><td>Template SNMP</td><td><code>/api/templates</code></td><td><code>db/templates_config.json</code></td></tr><tr><td>Sup Kategori</td><td><code>/api/sup-categories</code>, <code>/api/config/sup-categories</code></td><td><code>db/sup_category.json</code></td></tr><tr><td>Profil Cabang</td><td><code>/api/config/branch-profile</code></td><td><code>db/branch_profile.json</code></td></tr><tr><td>User Management</td><td><code>/api/users</code>, <code>/api/login</code>, <code>/api/register</code></td><td><code>db/users_config.json</code></td></tr><tr><td>Threshold per Equipment</td><td><code>/api/equipment/:id/thresholds</code></td><td>runtime DB/config</td></tr><tr><td>Watchlist Server Audit</td><td><code>/api/server-audit/watchlist</code></td><td><code>db/server_watchlist_config.json</code></td></tr></tbody></table></div>
+<p>Fitur konfigurasi penting:</p>
+<ul><li><strong>Limitation per parser</strong> — setiap rule memiliki <code>target_parsers</code> sehingga</li></ul>
+<p>ambang ILS Thales, ILS Normac, DVOR, DME, PM5560, dsb. tidak saling tumpang<br>  tindih. Data limitasi tunggal ada di <code>db/limitation_config.json</code>.</p>
+<ul><li><strong>Editor OID Switch Audit</strong> — menu Configuration → Switch Audit OID</li></ul>
+<p>(<code>/api/switch-audit/config</code>) menambah/mengubah OID counter/error/custom,<br>  threshold warning/critical, dan tombol <strong>Test OID</strong><br>  (<code>/api/switch-audit/test-oid</code>). Override lokal di<br>  <code>db/switch_audit_oids.json</code>; default di <code>src/config/switch_audit_oids.js</code>.</p>
+<ul><li><strong>Parsing registry</strong> — menambah/mengubah parser dinamis (file <code>.js</code> di</li></ul>
+<p><code>src/parsers/</code>); menu Parsing menampilkan semua entri dengan pagination<br>  (default 50 baris per halaman) dan pencarian template pada modal Data Source.</p>
+<ul><li><strong>Dropdown pencarian template parsing</strong> — combobox pada modal Tambah/Edit</li></ul>
+<p>Data Source mencari nama parser, kategori, nama file, dan id parser; nilai<br>  <code>&lt;select id="dataSourceTemplate"&gt;</code> tetap dipertahankan untuk kompatibilitas.</p>
+<ul><li><strong>Picker lokasi sensor</strong> ("Pick from Map") dan pewarisan koordinat dari</li></ul>
+<p>peralatan induk.</p>
+<ul><li><strong>CRUD user</strong> dengan role <code>superadmin</code>, <code>admin</code>, <code>teknisi</code>, <code>user</code></li></ul>
+<p>(password di-hash; lihat <code>db/database.js</code>).</p>
+<p>Test terkait: <code>tests/unit/config_network_utils.test.js</code>,<br><code>tests/unit/core_utils.test.js</code>, <code>tests/unit/switch_audit.test.js</code>.</p>
+<h3 id="4-sinkronisasi-pusat-cabang">4. Sinkronisasi Pusat ↔ Cabang</h3>
+<ul><li><code>src/utils/syncManager.js</code> (<code>SyncManager.pushConfigToBranches</code>) mengirim</li></ul>
+<p>perubahan konfigurasi dari node pusat (<code>IS_CENTRAL=true</code> / <code>IS_PUSAT=true</code>)<br>  ke seluruh cabang di <code>db/airport_config.json</code> (<code>ipBranch</code>) melalui<br>  <code>POST http://{ipBranch}:3100/api/sync/config</code> dengan header<br>  <code>X-Sync-Token: ARIFIN-SYNC-2026</code>.</p>
+<ul><li>Tipe konfigurasi yang disinkronkan: <code>equipment</code>, <code>airports</code>, <code>parsers</code>,</li></ul>
+<p><code>auth</code>, <code>limitations</code>, <code>templates</code>, <code>users</code>, <code>sup-category</code>.</p>
+<ul><li>Di sisi cabang, <code>/api/sync/config</code> menulis file konfigurasi lalu menjadwalkan</li></ul>
+<p>restart PM2 (<code>monitoring-arifin</code>, <code>monitoring-collector</code>,<br>  <code>monitoring-processor</code>).</p>
+<ul><li>Sinkronisasi manual limitasi: <code>POST /api/limitations/push-to-branches</code></li></ul>
+<p>(role <code>superadmin</code>/<code>admin</code>/<code>user_pusat</code>) yang mengembalikan status per<br>  cabang.</p>
+<ul><li>Sinkronisasi balik cabang → pusat: <code>pushSyncToTOC</code></li></ul>
+<p>(<code>src/utils/syncTOC.ts</code>, URL <code>TOC_API_URL</code>) dan publikasi pesan EMS.</p>
+<ul><li>Endpoint sinkronisasi alat terpilih: <code>POST /api/equipment/sync-to-pusat</code>.</li></ul>
+<p>Test terkait: <code>tests/unit/ems_sync_queue.test.js</code> (SyncManager dengan fetch<br>mock), <code>tests/unit/message_bus_activity.test.js</code>.</p>
+<h3 id="5-activity-log-snmp-trap-syslog-">5. Activity Log (SNMP Trap &amp; Syslog)</h3>
+<ul><li>Listener UDP di <code>src/services/activity_listener.js</code>:</li><li>SNMP trap port <code>SNMP_TRAP_PORT</code> (default 162), mendukung v1/v2</li></ul>
+<p>(<code>linkUp</code>, <code>linkDown</code>, <code>authenticationFailure</code>, <code>coldStart</code>, <code>warmStart</code>,<br>    <code>egpNeighborLoss</code>, enterprise-specific);</p>
+<ul><li>Syslog port <code>SYSLOG_PORT</code> (default 514), mendukung RFC 3164 dan RFC 5424</li></ul>
+<p>dengan pemetaan severity PRI + eskalasi kata kunci gangguan.</p>
+<ul><li>Penyimpanan <code>src/services/activity_store.js</code>:</li><li>ring buffer maksimal 5000 event;</li><li>dedupe event identik dalam 15 detik (<code>count++</code>, severity tertinggi);</li><li>persistensi debounce ke <code>db/switch_activity_log.json</code> (path dapat diubah</li></ul>
+<p>lewat <code>SWITCH_ACTIVITY_LOG_PATH</code>);</p>
+<ul><li>query filter <code>type</code>, <code>severity</code>, <code>source_ip</code>, <code>since</code>, <code>q</code> dan pagination</li></ul>
+<p><code>limit</code>/<code>offset</code>.</p>
+<ul><li>Aktivasi listener: <code>ACTIVITY_LISTENER_ENABLED</code>; publish ke pusat:</li></ul>
+<p><code>ACTIVITY_PUBLISH_ENABLED</code> (message <code>equipment.activity.received</code> ke queue<br>  kategori alat, payload mengikuti <code>Dokumentasi/message-topology.md</code>).</p>
+<ul><li>API: <code>GET /api/switch-audit/events</code>, <code>DELETE /api/switch-audit/events</code>,</li></ul>
+<p><code>GET /api/switch-audit/events/status</code>.</p>
+<ul><li>UI: tab <strong>Activity Log</strong> di Switch Audit (filter tipe/severity/sumber,</li></ul>
+<p>detail event, tombol bersihkan, auto-refresh).</p>
+<p>Test terkait: <code>tests/unit/activity_log.test.js</code>,<br><code>tests/unit/message_bus_activity.test.js</code>.</p>
+<h3 id="6-switch-audit">6. Switch Audit</h3>
+<ul><li>Parser <code>src/parsers/snmp_network_basic.js</code> membaca SNMP v2c switch</li></ul>
+<p>(IF-MIB, HOST-RESOURCES-MIB, ENTITY-SENSOR-MIB, Alcatel enterprise MIB,<br>  OID counter paket &amp; CRC/alignment) dan memanggil<br>  <code>computeSwitchAudit</code> (<code>src/parsers/switch_audit_engine.js</code>).</p>
+<ul><li>Engine menghitung:</li><li><code>health_score</code> (<code>Normal</code>, <code>Peringatan</code>, <code>Kritis</code>) dari temuan;</li><li>total/active/down/flapping/error interface;</li><li>total in/out bps + format <code>bps/Kbps/Mbps/Gbps</code> dengan penanganan counter</li></ul>
+<p>wrap 32-bit/64-bit;</p>
+<ul><li>delta error/discard, deteksi flapping, temuan admin-down/oper-down,</li></ul>
+<p>suhu/CPU/RAM, PSU/fan/stack, custom OID threshold;</p>
+<ul><li><code>extra_metrics.interface_oids</code> dan <code>extra_metrics.custom</code>.</li><li>Konfigurasi OID dinamis (<code>src/config/switch_audit_oids.js</code>): default</li></ul>
+<p>counter unicast/multicast/broadcast, CRC/alignment, frame-too-long, symbol<br>  error; dapat ditambah via UI/<code>extra_config.switchAuditOids</code>.</p>
+<ul><li>Data audit ikut terkirim ke pusat di</li></ul>
+<p><code>equipment.telemetry.received</code> (<code>data.audit_switch</code>, <code>data.extra_metrics</code>).</p>
+<ul><li><code>deepMerge</code> / <code>dashifyTelemetry</code> di <code>src/services/equipment.js</code> menjaga</li></ul>
+<p>struktur objek nested saat perangkat disconnect dan memulihkannya saat<br>  online kembali.</p>
+<ul><li>UI: <code>public/audit/switch_audit.js</code>, <code>public/switch-audit-config.js</code>.</li></ul>
+<p>Test terkait: <code>tests/unit/switch_audit.test.js</code>,<br><code>tests/unit/snmp_network_parser.test.js</code>, <code>tests/unit/core_utils.test.js</code>.</p>
+<h3 id="7-server-audit-pc-server-aplikasi-">7. Server Audit (PC / Server / Aplikasi)</h3>
+<ul><li>Engine <code>src/parsers/server_audit_engine.js</code>:</li><li>pencocokan proses/service terhadap watchlist (exact, prefix, wildcard <code>*</code>,</li></ul>
+<p>pathContains, case-insensitive);</p>
+<ul><li>status aplikasi <code>BERJALAN</code>, <code>MATI</code>, <code>PERLU DICEK</code> (proses <code>notRunnable</code>,</li></ul>
+<p>jumlah instance tidak sesuai <code>expectedCount</code>, cek opsional TCP port/HTTP<br>    health check);</p>
+<ul><li>deteksi proses tak terdaftar (aplikasi non-sistem) dan proses dengan CPU</li></ul>
+<p>tinggi;</p>
+<ul><li>evaluasi resource CPU/RAM/Disk, UCD process error, temuan</li></ul>
+<p>critical/warning;</p>
+<ul><li>health score <code>Normal</code> / <code>Peringatan</code> / <code>Kritis</code> beserta skor numerik;</li><li>tren CPU &amp; memori per aplikasi (ring buffer in-memory).</li><li>Konfigurasi OID/threshold di <code>src/config/server_audit_config.js</code>.</li><li>API watchlist: <code>GET/POST /api/server-audit/watchlist</code>.</li><li>UI: <code>public/audit/server_audit.js</code>.</li></ul>
+<p>Test terkait: <code>tests/unit/server_audit.test.js</code>.</p>
+<h3 id="8-radar-rass-radar-health-miss-data-analyzer-">8. Radar RASS (Radar Health &amp; Miss-Data Analyzer)</h3>
+<ul><li>Engine <code>src/parsers/radar_rass_engine.js</code> menganalisis stream ASTERIX:</li><li>CAT034: north marker, scan period/jitter, missing sector, scan gap,</li></ul>
+<p>system fault;</p>
+<ul><li>CAT048: jumlah plot, validitas Mode-A/C, coverage per 16 sektor</li></ul>
+<p>(22,5°), range per ketinggian, Probability of Detection (Pd), dropout<br>    target;</p>
+<ul><li>ring buffer insiden (maksimal 100) dan rekomendasi otomatis.</li><li>Data disajikan pada UI audit radar (<code>public/audit/radar_audit.js</code>).</li></ul>
+<p>Test terkait: <code>tests/unit/radar_rass.test.js</code>.</p>
+<h3 id="9-network-tools">9. Network Tools</h3>
+<ul><li><strong>Interface Stats</strong> — <code>/api/network/interfaces</code>, <code>/ifstats</code>, <code>/stats</code>,</li></ul>
+<p><code>/local-info</code>, <code>/system-info</code>, <code>/arp-table</code>, <code>/discover-devices</code>,<br>  <code>/discover-snmp</code> (<code>src/network/monitor.js</code>).</p>
+<ul><li><strong>Packet Sniffer</strong> — <code>/api/network/sniffer/start|stop|clear|packets|stats</code></li></ul>
+<p>dan export <code>/api/sniffer/export?format=json|csv</code> (<code>src/network/sniffer.js</code>).</p>
+<ul><li><strong>TCP Analyzer</strong> — <code>/api/network/tcp-test</code> (tes koneksi gateway/device dan</li></ul>
+<p>validasi sync marker) serta <code>/api/network/tcp-scan</code> (<code>src/network/tcp-tester.ts</code>).</p>
+<ul><li><strong>SNMP Tools</strong> — <code>/api/network/snmp-get</code>, <code>/api/network/snmp-walk</code>,</li></ul>
+<p><code>/api/network/snmp-oid-catalog</code> (katalog OID dengan enrich nama/label/unit),<br>  <code>/api/snmp/test</code>, <code>/api/snmp/data/:id</code>.</p>
+<ul><li><strong>Ping Tool</strong> — <code>/api/ping/start|stop|status|results</code>, ping peralatan</li></ul>
+<p><code>/api/equipment/:id/ping</code> (multi-tier), ping manual <code>/api/equipment/ping</code>,<br>  <code>/api/network/ping</code>.</p>
+<ul><li><strong>Capture interface otomatis</strong> — <code>src/network/capture-interface.js</code>:</li></ul>
+<p>prioritas subnet IP perangkat → default route → NIC aktif (wired<br>  diprioritaskan), validasi manual override, ekstraksi payload TCP dari frame<br>  Ethernet/VLAN/IPv4/IPv6/SLL, parser streaming output <code>tcpdump -xx</code>, dan<br>  fallback bila daftar interface tidak terbaca.</p>
+<ul><li><strong>Proxy API</strong> — <code>POST /api/proxy</code> untuk pull API peralatan/universal API.</li><li><strong>Utils</strong> — <code>GET /api/utils/ping</code>, <code>GET /api/utils/list-files</code> (dibatasi</li></ul>
+<p>dalam root proyek).</p>
+<p>Test terkait: <code>tests/unit/capture_interface.test.js</code>,<br><code>tests/unit/snmp_catalog_sensor.test.js</code>, <code>tests/unit/config_network_utils.test.js</code>.</p>
+<h3 id="10-parser-multi-protokol">10. Parser Multi-Protokol</h3>
+<p>Daftar lengkap dan detail field ada di <a href="./PARSER.md">PARSER.md</a>. Ringkasnya:</p>
+<ul><li><strong>ASTERIX</strong> — CAT048 radar MSSR (<code>asterix_radar.js</code>), CAT021 ADS-B</li></ul>
+<p>(<code>asterix_adsb.js</code>), parser generik CAT10/CAT21 (<code>asterix.js</code>,<br>  <code>asterix_parser.js</code>).</p>
+<ul><li><strong>ILS</strong> — Thales 421 LLZ/GP (Executive &amp; Standby, mode PASSIVE/ACTIVE,</li></ul>
+<p>heartbeat, PSU), Normac LLZ/GP/MM (frame HDLC 44 byte), Mophien PMDT<br>  LLZ/GP/T-DME (frame STX/ETX + CRC + unmask, register bulk).</p>
+<ul><li><strong>DVOR/DME</strong> — Maru 220 (section SOH/STX/TAG/ETX, mode PASSIVE/ACTIVE),</li></ul>
+<p>Maru 310/320 (header HEX + payload 0x7A), DVOR/DME Mopah binary.</p>
+<ul><li><strong>VHF</strong> — Park Air T6TV WebSocket (HTML pane parser) dan T6TV SNMP</li></ul>
+<p>(collector EventEmitter), MARC/RSE (SLIP, CRC-16/CCITT, packet builder,<br>  decoder T6 reply, shared TCP client), MARC PAE.</p>
+<ul><li><strong>Power/Modbus</strong> — PM5560 (<code>float32</code> + perhitungan PF, rata-rata tegangan,</li></ul>
+<p>sanity bound), PM5350, Diris A20 (frame RTU + CRC16, int32 BE), DSE7320<br>  (GenComm), Datakom D700 (single FC03 8 register), ioLogik 4000 (discrete<br>  input + mapping dinamis), Temp/Humidity Modbus, SmartLink Acti9 (bitmask<br>  channel).</p>
+<ul><li><strong>SNMP</strong> — <code>snmp_system.js</code>, <code>snmp_network_basic.js</code>, <code>snmp_host_resources.js</code>,</li></ul>
+<p><code>ups_netagent_snmp.js</code>, <code>vhf_t6tv_snmp.js</code>.</p>
+<ul><li><strong>Lainnya</strong> — RCMS (binary/tag/hex), Universal API (HTTP pull + JSON path),</li></ul>
+<p>OTE DTR100 (frame STX/length/ID), parser JSON dinamis.</p>
+<ul><li><strong>Parser Factory</strong> (<code>src/parsers/factory.js</code>) memilih parser berdasarkan</li></ul>
+<p><code>connection_type</code>/<code>protocol</code>, <code>parser_file</code>/<code>files</code> (hanya basename <code>.js</code>,<br>  mencegah path traversal), atau ID <code>custom_*</code> dari registry.</p>
+<ul><li>Fitur <strong>Parser Test</strong> (<code>POST /api/parser/test</code> dan halaman</li></ul>
+<p><code>public/parser-test.html</code>) menjalankan parser terhadap sample data.</p>
+<p>Test terkait: <code>tests/unit/parsers_*.test.js</code>.</p>
+<h3 id="11-messaging-ems-solace-amqp-1-0-">11. Messaging EMS / Solace (AMQP 1.0)</h3>
+<ul><li>Konfigurasi koneksi Solace di <code>src/connection/ems.js</code> (membaca env</li></ul>
+<p><code>RABBITMQ_<em></code> / <code>EMS_</em></code> dan <code>db/branch_profile.json</code> /<br>  <code>db/airport_config.json</code>).</p>
+<ul><li>Fungsi: <code>connect()</code> dengan timeout dan backoff reconnect</li></ul>
+<p>(<code>EMS_RETRY_BACKOFF_MS</code>, <code>EMS_MAX_BACKOFF_MS</code>, pembersihan socket half-open),<br>  <code>publishMessage</code>, <code>publishCategorizedEvent</code>, <code>publishByCategory</code>,<br>  <code>produceInternalMessage</code>, <code>normalizeSiteId</code>, <code>resolveQueue</code>,<br>  <code>buildMessageEnvelope</code>, <code>isEmsEnabled</code>.</p>
+<ul><li>Topologi pesan (<code>Dokumentasi/message-topology.md</code>):</li><li>EVENT: <code>equipment.telemetry.received</code>, <code>equipment.status.changed</code>,</li></ul>
+<p><code>configuration.threshold.applied/failed</code>, <code>branch.heartbeat.sent</code>;</p>
+<ul><li>COMMAND: <code>configuration.threshold.apply</code>;</li><li>REQUEST/RESPONSE: <code>equipment.snapshot.requested/responded</code>;</li><li>Activity: <code>equipment.activity.received</code>.</li><li>Queue kategori: <code>Q.COM</code>, <code>Q.NAV</code>, <code>Q.SUR</code>, <code>Q.DAT</code>, <code>Q.SUP</code>; command</li></ul>
+<p><code>CMD.CONFIG.&lt;SITE&gt;</code>, <code>CMD.COLLECTOR.&lt;SITE&gt;</code>; request/response<br>  <code>REQ.EQUIPMENT.&lt;SITE&gt;</code>, <code>RSP.EQUIPMENT</code>.</p>
+<ul><li><code>src/services/message_bus.js</code> membentuk payload telemetri, status, threshold,</li></ul>
+<p>snapshot, konfigurasi, dan activity; <code>src/services/heartbeat.js</code> mengirim<br>  heartbeat cabang tiap 60 detik; <code>src/services/command_consumer.js</code> memproses<br>  command dari pusat; <code>src/services/queue*</code> menangani antrean event raw<br>  (file-based queue dengan TTL &amp; limit).</p>
+<figure><img src="images/topologi-pesan.svg" alt="Topologi pesan EMS Solace"><figcaption>Topologi pesan EMS Solace</figcaption></figure>
+<p><em>Gambar 5. Pemetaan pesan cabang ↔ Solace ↔ pusat, termasuk activity log, command/request, dan sinkronisasi konfigurasi HTTP.</em></p>
+<p>Test terkait: <code>tests/unit/ems_sync_queue.test.js</code>,<br><code>tests/unit/message_bus_activity.test.js</code>.</p>
+<h3 id="12-pipeline-collector-processor">12. Pipeline Collector &amp; Processor</h3>
+<ul><li>Entry <code>src/server.ts</code> dengan role:</li><li><code>SERVICE_ROLE=all|web|collector|processor</code>;</li><li><code>PIPELINE_MODE=inline|split</code>.</li><li><code>src/collector.ts</code> + <code>src/connection/manager.js</code> + <code>src/scheduler/collector.js</code></li></ul>
+<p>mengumpulkan data peralatan (TCP/UDP/SNMP/Modbus/HTTP) dan parser.</p>
+<ul><li><code>src/services/network_listener.js</code> mengelola listener modular per source,</li></ul>
+<p>polling/stream, watchdog data basi (<code>SNIFFER_STALE_MS</code>), status gate<br>  (<code>SourceStatusGate</code>), serta evaluasi limitasi (<code>getLimitsCached</code>,<br>  <code>limitMatchesKey</code>).</p>
+<ul><li><code>src/processor.ts</code> + <code>src/services/queued_data_processor.js</code> +</li></ul>
+<p><code>src/services/raw_event_queue.js</code> memproses event dalam mode split<br>  (pending → processing → ack/release/fail, cleanup TTL, batas <code>maxPending</code>).</p>
+<ul><li><code>src/services/source_status_gate.js</code> menahan transisi Disconnect/Offline</li></ul>
+<p>sampai beberapa kegagalan beruntun dan membatasi log/heartbeat.</p>
+<ul><li><code>src/services/equipment.js</code> (<code>EquipmentService</code>) mengatur pengambilan data,</li></ul>
+<p>parsing, penyimpanan log, publikasi telemetri, cache telemetry, dan<br>  <code>deepMerge</code>/<code>dashifyTelemetry</code>.</p>
+<ul><li>Watchdog server setiap 60 detik dan periodic telemetry sync ke pusat.</li><li><code>src/network/tcp-tester.ts</code> dan <code>src/network/monitor.js</code> untuk tools jaringan.</li></ul>
+<p>Test terkait: <code>tests/unit/core_utils.test.js</code>,<br><code>tests/unit/ems_sync_queue.test.js</code>, <code>tests/unit/parsers_nav.test.js</code>.</p>
+<h3 id="13-keamanan-deployment">13. Keamanan &amp; Deployment</h3>
+<ul><li>Password user di-hash; login menghasilkan token sesi</li></ul>
+<p>(<code>session-{role}-{username}-{timestamp}</code>). Catatan: pada <code>src/server.ts</code><br>  saat ini middleware <code>authenticate</code> dan <code>authorize</code> di-bypass (selalu<br>  <code>superadmin</code>) atas permintaan operator; role tetap didefinisikan di route.</p>
+<ul><li>Endpoint sinkronisasi cabang memvalidasi header <code>X-Sync-Token</code>.</li><li>Path traversal dicegah pada dynamic parser loading (<code>path.basename</code>, hanya</li></ul>
+<p><code>.js</code>) dan <code>/api/utils/list-files</code> (dibatasi <code>process.cwd()</code>).</p>
+<ul><li><code>.env</code> dan file runtime sensitif tidak di-commit (<code>.gitignore</code>): <code>db/*.json</code></li></ul>
+<p>tertentu di-ignore, kredensial hanya di <code>.env</code>/<code>branch_profile.json</code> lokal.</p>
+<ul><li>Deployment: Bun (&gt;=1.4), PM2 (<code>ecosystem.config.js</code>,</li></ul>
+<p><code>ecosystem.windows.config.js</code>, <code>ecosystem.split.windows.config.js</code>);<br>  konfigurasi <code>IS_CENTRAL</code>, <code>SITE_ID</code>, <code>RABBITMQ_<em></code>, <code>EMS_</em></code>,<br>  <code>ACTIVITY_LISTENER_ENABLED</code>, <code>ACTIVITY_PUBLISH_ENABLED</code>, <code>SERVICE_ROLE</code>,<br>  <code>PIPELINE_MODE</code>, <code>PORT</code>.</p>
+<ul><li>Dokumentasi tambahan di <code>Dokumentasi/</code> (message topology, panduan capture</li></ul>
+<p>ILS Mophien, reverse engineering Thales LLZ, keunggulan parser).</p></section>
+<section id="arsitektur" class="doc-section"><h1>Arsitektur Aplikasi</h1><h3 id="ringkasan">Ringkasan</h3>
+<figure><img src="images/arsitektur-overview.svg" alt="Arsitektur Monitoring ARIFIN"><figcaption>Arsitektur Monitoring ARIFIN</figcaption></figure>
+<p><em>Gambar 2. Lapisan frontend, HTTP server, service/engine, storage lokal, dan sistem eksternal.</em></p>
+<p>Monitoring ARIFIN adalah aplikasi full-stack berbasis <strong>Bun + ElysiaJS</strong> untuk<br>memantau peralatan navigasi/komunikasi penerbangan. Aplikasi dapat berjalan<br>sebagai satu proses (<code>all</code>) atau dipisah menjadi <code>web</code>, <code>collector</code>, dan<br><code>processor</code> dengan pipeline <code>inline</code> atau <code>split</code>.</p>
+<pre><code>┌───────────────────────────────────────────────────────────────────────────┐
+│                           Browser / Dashboard                             │
+│  public/index.html, app.js, enhancements.js, audit/*, configure-app.js   │
+└───────────────┬───────────────────────────────────────────┬───────────────┘
+                │ HTTP REST                                 │ WebSocket
+                ▼                                           ▼
+┌───────────────────────────────────────────────────────────────────────────┐
+│                         src/server.ts (ElysiaJS)                          │
+│  Static plugin, API routes, error handler, service initializer            │
+│  - Config CRUD (db/database.js)                                           │
+│  - Sync pusat↔cabang (SyncManager, /api/sync/config, syncTOC)             │
+│  - Network tools (monitor, sniffer, tcp-tester, SNMP)                     │
+│  - Audit API (switch, server, radar, activity log)                        │
+└───────┬───────────────────────┬─────────────────────────┬─────────────────┘
+        │                       │                         │
+        ▼                       ▼                         ▼
+┌───────────────┐     ┌───────────────────┐     ┌──────────────────────────┐
+│ Collector     │     │ Processor         │     │ Messaging / EMS          │
+│ collector.ts  │     │ processor.ts      │     │ connection/ems.js        │
+│ scheduler/    │     │ queued_data_      │     │ services/message_bus.js  │
+│ connection/   │     │ processor.js      │     │ services/command_        │
+│ network_      │     │ raw_event_queue.js│     │ consumer.js, heartbeat.js│
+│ listener.js   │     │ equipment.js      │     │ Solace AMQP 1.0          │
+└───────┬───────┘     └─────────┬─────────┘     └────────────┬─────────────┘
+        │                       │                            │
+        ▼                       ▼                            ▼
+┌───────────────────────────────────────────────────────────────────────────┐
+│ Parser &amp; Engine (src/parsers/*)                                           │
+│ ASTERIX, ILS (Thales/Normac/Mophien), DVOR/DME, VHF, Modbus, SNMP,        │
+│ Switch Audit, Server Audit, Radar RASS                                   │
+└───────────────────────────────────────────────────────────────────────────┘
+        │
+        ▼
+┌───────────────────────────────────────────────────────────────────────────┐
+│ Storage lokal                                                             │
+│ db/*.json (konfigurasi &amp; registry), db/database.js (logger/query),        │
+│ data/{YYYY-MM}/{DD}/*.log (fileLogger), data/raw-queue/* (queue split)    │
+│ db/switch_activity_log.json (activity), db/switch_audit_oids.json         │
+└───────────────────────────────────────────────────────────────────────────┘</code></pre>
+<h3 id="struktur-direktori">Struktur Direktori</h3>
+<div class="table-wrap"><table><thead><tr><th>Path</th><th>Peran</th></tr></thead><tbody><tr><td><code>src/server.ts</code></td><td>Entry point HTTP + inisialisasi service, scheduler, route Elysia.</td></tr><tr><td><code>src/collector.ts</code>, <code>src/processor.ts</code>, <code>src/web.ts</code></td><td>Entry point per role runtime.</td></tr><tr><td><code>src/parsers/</code></td><td>Semua parser protokol dan engine audit (<code>switch_audit_engine.js</code>, <code>server_audit_engine.js</code>, <code>radar_rass_engine.js</code>, <code>factory.js</code>).</td></tr><tr><td><code>src/services/</code></td><td><code>equipment.js</code>, <code>network_listener.js</code>, <code>message_bus.js</code>, <code>activity_listener.js</code>, <code>activity_store.js</code>, <code>command_consumer.js</code>, <code>heartbeat.js</code>, <code>raw_event_queue.js</code>, <code>queued_data_processor.js</code>, <code>source_status_gate.js</code>, <code>template.js</code>.</td></tr><tr><td><code>src/connection/</code></td><td>Koneksi EMS Solace (<code>ems.js</code>), connection manager, T6TV connector.</td></tr><tr><td><code>src/network/</code></td><td>Monitor interface, SNMP/ping/discovery, packet sniffer, TCP tester, capture interface helper.</td></tr><tr><td><code>src/utils/</code></td><td><code>thresholdEvaluator.js</code>, <code>ping_status_cache.js</code>, <code>snmp_oid_catalog.js</code>, <code>syncManager.js</code>, <code>syncTOC.ts</code>, <code>fileLogger.js</code>, <code>modbus_wrapper.js</code>, <code>network.ts</code>.</td></tr><tr><td><code>src/config/</code></td><td>Threshold/OID audit switch &amp; server, konfigurasi OID switch audit dinamis.</td></tr><tr><td><code>db/</code></td><td>Konfigurasi JSON (<code>equipment_config.json</code>, <code>airport_config.json</code>, <code>branch_profile.json</code>, <code>limitation_config.json</code>, <code>equipment_parsing_config.json</code>, <code>templates_config.json</code>, <code>sup_category.json</code>, <code>users_config.json</code>, <code>snmp_oid_catalog.json</code>, <code>server_watchlist_config.json</code>) + file runtime yang di-ignore git.</td></tr><tr><td><code>public/</code></td><td>Frontend statis (dashboard, konfigurasi, audit, SNMP monitor, parser test).</td></tr><tr><td><code>tests/unit/</code></td><td>Unit test Bun (<code>bun:test</code>). Test/script lama berada di root repo dan <code>scripts/</code>.</td></tr><tr><td><code>docs/</code></td><td>Dokumentasi fitur, arsitektur, API, parser, dan pengujian.</td></tr><tr><td><code>Dokumentasi/</code></td><td>Dokumen analisis/topologi/panduan operasional tambahan.</td></tr><tr><td><code>simulators/</code></td><td>Simulator SNMP untuk pengujian lokal.</td></tr></tbody></table></div>
+<h3 id="runtime-role-env-penting">Runtime Role &amp; Env Penting</h3>
+<div class="table-wrap"><table><thead><tr><th>Env</th><th>Default</th><th>Fungsi</th></tr></thead><tbody><tr><td><code>PORT</code></td><td><code>3100</code></td><td>Port HTTP Elysia.</td></tr><tr><td><code>SERVICE_ROLE</code></td><td><code>all</code></td><td><code>all</code> / <code>web</code> / <code>collector</code> / <code>processor</code>.</td></tr><tr><td><code>PIPELINE_MODE</code></td><td><code>inline</code></td><td><code>inline</code> atau <code>split</code> (pakai <code>RawEventQueue</code>).</td></tr><tr><td><code>DATABASE_URL</code> / konfigurasi DB</td><td>lihat <code>.env.example</code></td><td>Konfigurasi PostgreSQL bila digunakan oleh modul DB.</td></tr><tr><td><code>IS_CENTRAL</code> / <code>IS_PUSAT</code></td><td>-</td><td>Mengaktifkan push konfigurasi dari pusat ke cabang.</td></tr><tr><td><code>SITE_ID</code> / <code>AIRPORT_SITE_ID</code></td><td>profil cabang/<code>UNKNOWN</code></td><td>Identitas site pada pesan EMS.</td></tr><tr><td><code>EMS_ENABLED</code></td><td><code>true</code></td><td>Menyalakan/mematikan koneksi EMS.</td></tr><tr><td><code>RABBITMQ_HOST</code>, <code>RABBITMQ_PORT</code>, <code>RABBITMQ_USERNAME</code>, <code>RABBITMQ_PASSWORD</code></td><td>dari profil</td><td>Kredensial Solace (nama env dipertahankan kompatibilitas).</td></tr><tr><td><code>EMS_PUBLISH_TIMEOUT_MS</code>, <code>EMS_RETRY_BACKOFF_MS</code>, <code>EMS_MAX_BACKOFF_MS</code></td><td><code>5000</code>, <code>15000</code>, <code>60000</code></td><td>Timeout &amp; backoff reconnect EMS.</td></tr><tr><td><code>ACTIVITY_LISTENER_ENABLED</code></td><td><code>true</code></td><td>Menyalakan listener SNMP trap &amp; syslog UDP.</td></tr><tr><td><code>SNMP_TRAP_PORT</code>, <code>SYSLOG_PORT</code></td><td><code>162</code>, <code>514</code></td><td>Port listener activity.</td></tr><tr><td><code>ACTIVITY_PUBLISH_ENABLED</code></td><td><code>true</code></td><td>Publish event activity baru ke pusat.</td></tr><tr><td><code>SWITCH_ACTIVITY_LOG_PATH</code>, <code>SWITCH_AUDIT_OIDS_PATH</code></td><td>file di <code>db/</code></td><td>Override path penyimpanan (berguna untuk test).</td></tr><tr><td><code>FAIL_COUNT_TO_DISCONNECT</code>, <code>RECOVERY_COUNT_TO_NORMAL</code>, <code>DISCONNECT_REPEAT_INTERVAL_MS</code>, <code>LOG_THROTTLE_MS</code></td><td>lihat <code>source_status_gate.js</code></td><td>Pengaturan status gate.</td></tr><tr><td><code>SNIFFER_STALE_MS</code></td><td><code>60000</code></td><td>Watchdog data basi sniffer Mophien.</td></tr><tr><td><code>STARTUP_WATCHDOG_GRACE_MS</code></td><td><code>180000</code></td><td>Grace period watchdog saat startup.</td></tr><tr><td><code>TOC_API_URL</code></td><td><code>http://localhost:3000/api/sync/config</code></td><td>Endpoint sinkronisasi balik ke pusat.</td></tr></tbody></table></div>
+<h3 id="alur-data-utama">Alur Data Utama</h3>
+<figure><img src="images/alur-data.svg" alt="Alur data real-time"><figcaption>Alur data real-time</figcaption></figure>
+<p><em>Gambar 3. Alur dari peralatan → collector/listener → parser → evaluasi threshold/status → dashboard, log, dan EMS/pusat.</em></p>
+<ol><li><strong>Konfigurasi</strong> dibaca/ditulis <code>db/database.js</code> ke file JSON di <code>db/</code>.</li></ol>
+<p>Setiap perubahan memicu <code>setConfigUpdateHook</code> → <code>SyncManager.pushConfigToBranches</code><br>   (bila node pusat) dan reload <code>network_listener</code> untuk tipe <code>auth</code>,<br>   <code>parsers</code>, <code>equipment</code>.</p>
+<ol><li><strong>Collector</strong> membaca daftar equipment + data source + template parser,</li></ol>
+<p>membuka koneksi (TCP/UDP/SNMP/Modbus/HTTP), memanggil<br>   <code>ParserFactory.createParser</code>, lalu menyimpan hasil.</p>
+<ol><li><strong>Parser</strong> mengembalikan objek `{ success, data, status, alarms, warnings,</li></ol>
+<p>triggeredParams, timestamp }`. Engine khusus (Switch Audit, Server Audit,<br>   Radar RASS) memperkaya hasil sebelum disimpan/dikirim.</p>
+<ol><li><strong>Evaluasi threshold</strong> memakai <code>thresholdEvaluator.checkThreshold</code> dan rule</li></ol>
+<p>limitasi per parser (<code>target_parsers</code>) di <code>network_listener</code>/<code>database</code>.<br>   Status per source digabung dengan <code>aggregateSourceStatuses</code>.</p>
+<ol><li><strong>Status basi</strong> ditentukan <code>ping_status_cache</code>: source dengan data basi</li></ol>
+<p>menjadi <code>Offline</code> jika ping terakhir hidup, atau <code>Disconnect</code> jika gagal.</p>
+<ol><li><strong>Penyimpanan</strong>:</li></ol>
+<ul><li>log data ke <code>FileLogger</code> (JSON Lines per hari/peralatan);</li><li>telemetry cache in-memory dan <code>db/equipment_logs.json</code>;</li><li>Activity Log di <code>db/switch_activity_log.json</code>;</li><li>queue raw event di <code>data/raw-queue/{pending,processing,failed}</code> untuk</li></ul>
+<p>mode split.</p>
+<ol><li><strong>Publikasi EMS</strong> lewat <code>message_bus.js</code> → <code>ems.js</code> ke queue Solace</li></ol>
+<p>(<code>Q.COM/NAV/SUR/DAT/SUP</code>, <code>EVT.<em></code>, <code>CMD.</em></code>, <code>REQ.<em></code>, <code>RSP.</em></code>), dengan<br>   throttle delta-sync (default 60 detik; asterix default hard limit 1 detik<br>   dan dapat diatur <code>emsAsterixIntervalMs</code> di <code>branch_profile.json</code>).</p>
+<ol><li><strong>Watchdog &amp; cleanup</strong> di <code>server.ts</code>: watchdog 60 detik, cleanup log</li></ol>
+<p>harian 00:00 UTC, pembersihan cache SNMP per jam, periodic telemetry sync.</p>
+<h3 id="message-topology-ringkas-">Message Topology (Ringkas)</h3>
+<div class="table-wrap"><table><thead><tr><th>Pattern</th><th>Message</th><th>Queue</th></tr></thead><tbody><tr><td>EVENT</td><td><code>equipment.telemetry.received</code></td><td><code>Q.COM/NAV/SUR/DAT/SUP</code></td></tr><tr><td>EVENT</td><td><code>equipment.status.changed</code></td><td><code>Q.COM/NAV/SUR/DAT/SUP</code></td></tr><tr><td>EVENT</td><td><code>equipment.activity.received</code></td><td><code>Q.COM/NAV/SUR/DAT/SUP</code></td></tr><tr><td>EVENT</td><td><code>configuration.threshold.applied</code> / <code>failed</code></td><td><code>EVT.CONFIG.RESULT</code></td></tr><tr><td>COMMAND</td><td><code>configuration.threshold.apply</code></td><td><code>CMD.CONFIG.&lt;SITE_ID&gt;</code></td></tr><tr><td>REQUEST</td><td><code>equipment.snapshot.requested</code></td><td><code>REQ.EQUIPMENT.&lt;SITE_ID&gt;</code></td></tr><tr><td>RESPONSE</td><td><code>equipment.snapshot.responded</code></td><td><code>RSP.EQUIPMENT</code></td></tr><tr><td>EVENT</td><td><code>branch.heartbeat.sent</code></td><td><code>Q.BRANCH.HEARTBEAT</code></td></tr></tbody></table></div>
+<p>Detail kontrak payload ada di <code>Dokumentasi/message-topology.md</code>.</p>
+<h3 id="konfigurasi-data-runtime">Konfigurasi &amp; Data Runtime</h3>
+<ul><li>File konfigurasi versioned di repo: <code>db/equipment_parsing_config.json</code>,</li></ul>
+<p><code>db/limitation_config.json</code>, <code>db/snmp_oid_catalog.json</code>,<br>  <code>db/sup_category.json</code>, <code>db/templates_config.json</code>, <code>db/airport_config.json</code>,<br>  <code>db/branch_profile.json</code> (sebagian di-ignore dan spesifik site).</p>
+<ul><li>File runtime (tidak di-commit): <code>db/<em>.db</code>, <code>db/</em>.sqlite*</code>, <code>logs/</code>,</li></ul>
+<p><code>db/switch_activity_log.json</code>, <code>db/switch_audit_oids.json</code>,<br>  <code>data/ipc_state.json</code>, <code>.env</code>.</p>
+<ul><li><code>db/database.js</code> menyediakan operasi CRUD, query log, agregasi status,</li></ul>
+<p>pembacaan/penulisan JSON dengan lock, serta hook update konfigurasi.</p></section>
+<section id="api" class="doc-section"><h1>Katalog API HTTP</h1><p>Semua route didefinisikan di <code>src/server.ts</code> (ElysiaJS, default port <code>3100</code>).<br>Catatan autentikasi: saat ini middleware <code>authenticate</code>/<code>authorize</code> di<br><code>src/server.ts</code> di-bypass (selalu dianggap <code>superadmin</code>) atas permintaan<br>operator. Kolom <strong>Role</strong> di bawah mencatat role yang dideklarasikan pada route<br>untuk referensi bila bypass diaktifkan kembali.</p>
+<h3 id="umum-static">Umum &amp; Static</h3>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Path</th><th>Keterangan</th></tr></thead><tbody><tr><td>GET</td><td><code>/</code> , <code>/index.html</code></td><td>Halaman dashboard (<code>public/index.html</code>).</td></tr><tr><td>GET</td><td><code>/favicon.ico</code></td><td>Favicon/icon.</td></tr><tr><td>GET</td><td><code>/api/test-chain</code></td><td>Smoke test router.</td></tr><tr><td>GET</td><td><code>/health</code></td><td>Status runtime, role, pipeline mode, uptime, status EMS, statistik queue, memori.</td></tr><tr><td>POST</td><td><code>/api/sync/config</code></td><td>Endpoint penerima sinkronisasi cabang. Wajib header <code>X-Sync-Token: ARIFIN-SYNC-2026</code>; body <code>{ configType, payload }</code>; <code>configType</code> ∈ <code>equipment, airports, parsers, auth, limitations, templates, users, sup-category</code>.</td></tr><tr><td>POST</td><td><code>/api/proxy</code></td><td>Proxy HTTP GET/JSON ke URL eksternal (timeout 10 detik). Body <code>{ url, method, headers }</code>.</td></tr></tbody></table></div>
+<h3 id="autentikasi-user-management">Autentikasi &amp; User Management</h3>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Path</th><th>Keterangan</th></tr></thead><tbody><tr><td>POST</td><td><code>/api/login</code></td><td>Body <code>{ username, password }</code>; mengembalikan <code>token</code>, <code>user</code>.</td></tr><tr><td>POST</td><td><code>/api/register</code></td><td>Registrasi user baru dengan role <code>user</code>.</td></tr><tr><td>GET</td><td><code>/api/users</code></td><td>Daftar user (role: superadmin/admin).</td></tr><tr><td>POST</td><td><code>/api/users</code></td><td>Tambah user (superadmin).</td></tr><tr><td>PUT</td><td><code>/api/users/:id</code></td><td>Ubah user (superadmin).</td></tr><tr><td>DELETE</td><td><code>/api/users/:id</code></td><td>Hapus user (superadmin).</td></tr></tbody></table></div>
+<h3 id="dashboard-equipment">Dashboard &amp; Equipment</h3>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Path</th><th>Keterangan</th></tr></thead><tbody><tr><td>GET</td><td><code>/api/equipment/stats</code></td><td>Ringkasan status peralatan (<code>total</code>, <code>normal</code>, <code>warning</code>, <code>alert</code>, <code>offline</code>, <code>disconnect</code>, <code>byCategory</code>).</td></tr><tr><td>GET</td><td><code>/api/airports</code></td><td>Daftar bandara + status agregat &amp; jumlah peralatan aktif.</td></tr><tr><td>GET</td><td><code>/api/branches</code></td><td>Alias daftar bandara (<code>getAllAirports</code>).</td></tr><tr><td>GET</td><td><code>/api/equipment</code></td><td>Query: <code>branchId</code>, <code>category</code>, <code>isActive</code> (<code>all</code>/<code>false</code>/true), <code>page</code>, <code>limit</code>, <code>includeData</code>.</td></tr><tr><td>GET</td><td><code>/api/equipment/logs</code></td><td>Query: <code>equipmentId</code>, <code>source</code>, <code>from</code>, <code>to</code>, <code>page</code>, <code>limit</code>.</td></tr><tr><td>GET</td><td><code>/api/equipment/:id</code></td><td>Detail peralatan + config, komponen, limitasi, template.</td></tr><tr><td>POST</td><td><code>/api/equipment</code></td><td>Tambah peralatan (role superadmin/admin/user_pusat/teknisi_cabang).</td></tr><tr><td>PUT</td><td><code>/api/equipment/:id</code></td><td>Ubah peralatan.</td></tr><tr><td>DELETE</td><td><code>/api/equipment/remove/:id</code></td><td>Hapus peralatan beserta data source-nya.</td></tr><tr><td>GET</td><td><code>/api/equipment/discover-marc</code></td><td>Query <code>ip</code>, <code>port</code> (default 950), <code>rse_range</code> (<code>1-100</code>).</td></tr><tr><td>GET</td><td><code>/api/equipment/:id/ping</code></td><td>Ping multi-tier peralatan.</td></tr><tr><td>POST</td><td><code>/api/equipment/ping</code></td><td>Ping manual body <code>{ ip }</code>.</td></tr><tr><td>GET</td><td><code>/api/equipment/:id/chart/aggregated</code></td><td>Query `tf=60m</td><td>24h</td><td>7d</td><td>30d</td><td>1y`; data grafik dari file log.</td></tr><tr><td>GET</td><td><code>/api/history-logs</code></td><td>Query <code>page</code>, <code>limit</code>, <code>search</code>, <code>startDate</code>, <code>endDate</code>; pencarian log file.</td></tr></tbody></table></div>
+<h3 id="ping-tool">Ping Tool</h3>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Path</th><th>Keterangan</th></tr></thead><tbody><tr><td>POST</td><td><code>/api/ping/start</code></td><td>Body <code>{ ip, interval }</code> (interval 1–60 detik); menjalankan ping berkala.</td></tr><tr><td>POST</td><td><code>/api/ping/stop</code></td><td>Menghentikan ping aktif.</td></tr><tr><td>GET</td><td><code>/api/ping/status</code></td><td>Status &amp; hasil ping aktif.</td></tr><tr><td>GET</td><td><code>/api/ping/results</code></td><td>Hasil ping aktif.</td></tr></tbody></table></div>
+<h3 id="master-data-konfigurasi">Master Data &amp; Konfigurasi</h3>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Path</th><th>Keterangan</th></tr></thead><tbody><tr><td>GET</td><td><code>/api/parsing-configs</code>, <code>/api/snmp/templates</code></td><td>Daftar registry parser/template.</td></tr><tr><td>GET</td><td><code>/api/parsing-configs/:id</code></td><td>Detail parser/template.</td></tr><tr><td>POST</td><td><code>/api/parser/test</code></td><td>Body <code>{ connectionType, parserConfig, sampleData }</code> → hasil parse.</td></tr><tr><td>GET</td><td><code>/api/templates</code>, <code>/api/templates/:id</code></td><td>Daftar/detail template SNMP.</td></tr><tr><td>POST/PUT/DELETE</td><td><code>/api/templates</code>, <code>/api/templates/:id</code></td><td>CRUD template SNMP (role superadmin/admin/user_pusat).</td></tr><tr><td>GET</td><td><code>/api/sup-categories</code>, <code>/api/sup-categories/:category</code></td><td>Daftar sup kategori / per kategori.</td></tr><tr><td>PUT</td><td><code>/api/sup-categories/:category</code></td><td>Update sub kategori.</td></tr><tr><td>GET</td><td><code>/api/otentication/:equipmentId</code></td><td>Data source/otentikasi peralatan.</td></tr><tr><td>POST</td><td><code>/api/otentication</code></td><td>Tambah data source.</td></tr><tr><td>DELETE</td><td><code>/api/otentication/:equipmentId</code></td><td>Hapus data source peralatan.</td></tr><tr><td>GET</td><td><code>/api/limitations/:equipmentId</code></td><td>Limitasi yang berlaku untuk peralatan.</td></tr><tr><td>PUT</td><td><code>/api/limitations</code></td><td>Update limitasi.</td></tr><tr><td>POST</td><td><code>/api/limitations/push-to-branches</code></td><td>Kirim ulang seluruh limitasi ke cabang (role superadmin/admin/user_pusat).</td></tr><tr><td>GET</td><td><code>/api/airports/:id</code></td><td>Detail bandara.</td></tr><tr><td>POST/PUT/DELETE</td><td><code>/api/airports</code>, <code>/api/airports/:id</code></td><td>CRUD bandara (role sesuai route).</td></tr><tr><td>GET</td><td><code>/api/airports/gateway-status?airportId=</code></td><td>Cek ping gateway (<code>ipBranch</code>).</td></tr><tr><td>GET</td><td><code>/api/config/limitations</code></td><td>Publik: seluruh limitasi.</td></tr><tr><td>GET</td><td><code>/api/config/authentications</code></td><td>Publik: seluruh data source.</td></tr><tr><td>GET</td><td><code>/api/config/parsings</code></td><td>Publik: seluruh parsing config.</td></tr><tr><td>GET</td><td><code>/api/config/categories</code></td><td>Publik: kategori.</td></tr><tr><td>GET</td><td><code>/api/config/sup-categories</code></td><td>Publik: sup kategori.</td></tr><tr><td>GET/PUT</td><td><code>/api/config/branch-profile</code></td><td>Baca/ubah profil cabang.</td></tr><tr><td>POST/PUT/DELETE</td><td><code>/api/config/limitations</code>, <code>/api/config/limitations/:id</code></td><td>CRUD limitasi (role superadmin/admin).</td></tr><tr><td>POST/PUT/DELETE</td><td><code>/api/config/authentications</code>, <code>/api/config/authentications/:id</code></td><td>CRUD data source.</td></tr><tr><td>POST/PUT/DELETE</td><td><code>/api/config/parsings</code>, <code>/api/config/parsings/:id</code></td><td>CRUD parsing config.</td></tr><tr><td>POST/DELETE</td><td><code>/api/config/sup-categories</code>, <code>/api/config/sup-categories/:id</code></td><td>Tambah/hapus sup kategori.</td></tr></tbody></table></div>
+<h3 id="threshold-messaging">Threshold &amp; Messaging</h3>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Path</th><th>Keterangan</th></tr></thead><tbody><tr><td>GET</td><td><code>/api/equipment/:id/thresholds</code></td><td>Daftar threshold peralatan.</td></tr><tr><td>POST</td><td><code>/api/equipment/:id/thresholds</code></td><td>Tambah threshold; publish <code>configuration.threshold.applied</code>/<code>failed</code>.</td></tr><tr><td>PUT</td><td><code>/api/equipment/:id/thresholds/:thresholdId</code></td><td>Ubah threshold; publish hasil.</td></tr><tr><td>DELETE</td><td><code>/api/equipment/:id/thresholds/:thresholdId</code></td><td>Hapus threshold.</td></tr><tr><td>POST</td><td><code>/api/messaging/threshold/apply</code></td><td>Publish command <code>configuration.threshold.apply</code>; opsional <code>applyLocally</code>.</td></tr><tr><td>POST</td><td><code>/api/messaging/equipment-snapshot/request</code></td><td>Publish request snapshot &amp; opsional respons inline.</td></tr><tr><td>POST</td><td><code>/api/equipment/sync-to-pusat</code></td><td>Body <code>{ equipmentIds: [] }</code>; publish batch konfigurasi alat ke pusat.</td></tr></tbody></table></div>
+<h3 id="network-tools">Network Tools</h3>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Path</th><th>Keterangan</th></tr></thead><tbody><tr><td>GET</td><td><code>/api/network/interfaces</code></td><td>Daftar interface jaringan.</td></tr><tr><td>GET</td><td><code>/api/network/ifstats</code></td><td>Interface + statistik lalu lintas.</td></tr><tr><td>GET</td><td><code>/api/network/stats</code></td><td>Statistik jaringan.</td></tr><tr><td>GET</td><td><code>/api/network/snmp-oid-catalog</code></td><td>Query <code>profile</code> opsional; katalog OID.</td></tr><tr><td>POST</td><td><code>/api/network/ping</code></td><td>Body <code>{ host, count }</code>.</td></tr><tr><td>GET</td><td><code>/api/network/sniffer/packets</code></td><td>Query filter paket sniffer.</td></tr><tr><td>GET</td><td><code>/api/network/sniffer/stats</code></td><td>Statistik sniffer.</td></tr><tr><td>POST</td><td><code>/api/network/sniffer/start</code></td><td>Body <code>{ interface }</code>.</td></tr><tr><td>POST</td><td><code>/api/network/sniffer/stop</code></td><td>Stop capture.</td></tr><tr><td>POST</td><td><code>/api/network/sniffer/clear</code></td><td>Bersihkan buffer paket.</td></tr><tr><td>GET</td><td><code>/api/network/local-info</code></td><td>Info jaringan lokal.</td></tr><tr><td>GET</td><td><code>/api/network/system-info</code></td><td>Info sistem jaringan.</td></tr><tr><td>GET</td><td><code>/api/network/arp-table</code></td><td>ARP table.</td></tr><tr><td>GET</td><td><code>/api/network/discover-devices</code></td><td>Discovery perangkat jaringan.</td></tr><tr><td>GET</td><td><code>/api/network/discover-snmp?community=</code></td><td>Discovery perangkat SNMP.</td></tr><tr><td>POST</td><td><code>/api/network/tcp-test</code></td><td>Body <code>{ gatewayIp, deviceIp, port, syncMarker }</code>.</td></tr><tr><td>POST</td><td><code>/api/network/tcp-scan</code></td><td>Body <code>{ deviceIp, startPort, endPort }</code>.</td></tr><tr><td>POST</td><td><code>/api/network/snmp-get</code></td><td>Body <code>{ ip, port, community, version, oid }</code>.</td></tr><tr><td>POST</td><td><code>/api/network/snmp-walk</code></td><td>Body permintaan SNMP walk (lihat <code>server.ts</code>).</td></tr><tr><td>GET</td><td>`/api/sniffer/export?format=json</td><td>csv`</td><td>Export paket sniffer.</td></tr><tr><td>POST</td><td><code>/api/snmp/test</code></td><td>Legacy test SNMP GET.</td></tr><tr><td>GET</td><td><code>/api/snmp/data/:id</code></td><td>Ambil data SNMP peralatan (cache fallback).</td></tr></tbody></table></div>
+<h3 id="audit-switch-activity-log">Audit Switch &amp; Activity Log</h3>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Path</th><th>Keterangan</th></tr></thead><tbody><tr><td>GET</td><td><code>/api/switch-audit/config</code></td><td>Konfigurasi efektif + default OID switch audit.</td></tr><tr><td>PUT</td><td><code>/api/switch-audit/config</code></td><td>Simpan konfigurasi OID/threshold.</td></tr><tr><td>DELETE</td><td><code>/api/switch-audit/config</code></td><td>Reset ke default.</td></tr><tr><td>POST</td><td><code>/api/switch-audit/test-oid</code></td><td>Body <code>{ source_id, oid }</code>; snmpwalk subtree OID pada data source.</td></tr><tr><td>GET</td><td><code>/api/switch-audit/events</code></td><td>Query <code>limit</code>, <code>offset</code>, <code>type</code>, <code>severity</code>, <code>source_ip</code>, <code>since</code>, <code>q</code>; menyertakan status listener.</td></tr><tr><td>DELETE</td><td><code>/api/switch-audit/events</code></td><td>Bersihkan Activity Log.</td></tr><tr><td>GET</td><td><code>/api/switch-audit/events/status</code></td><td>Status listener activity (enabled, port, jumlah event).</td></tr></tbody></table></div>
+<h3 id="server-audit-system">Server Audit &amp; System</h3>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Path</th><th>Keterangan</th></tr></thead><tbody><tr><td>GET</td><td><code>/api/server-audit/watchlist</code></td><td>Query <code>host</code> opsional; baca <code>db/server_watchlist_config.json</code>.</td></tr><tr><td>POST</td><td><code>/api/server-audit/watchlist</code></td><td>Body <code>{ host, apps: [] }</code>; perbarui watchlist host.</td></tr><tr><td>POST</td><td><code>/api/system/hard-reset</code></td><td>Body <code>{ password }</code> (<code>smart1234</code>); menjalankan <code>reset_aplikasi.bat</code> (Windows).</td></tr><tr><td>POST</td><td><code>/api/system/command</code></td><td>Body <code>{ command }</code>; hanya perintah berawalan <code>pm2 </code> (role superadmin/admin).</td></tr></tbody></table></div>
+<h3 id="utils">Utils</h3>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Path</th><th>Keterangan</th></tr></thead><tbody><tr><td>GET</td><td><code>/api/utils/ping</code></td><td>Health check API utils.</td></tr><tr><td>GET</td><td><code>/api/utils/list-files?path=</code></td><td>Daftar file dalam root proyek (path dibatasi agar tidak keluar <code>process.cwd()</code>).</td></tr></tbody></table></div>
+<h3 id="format-respons-error">Format Respons Error</h3>
+<p>Error handler global mengembalikan:</p>
+<pre><code>{
+  "success": false,
+  "message": "Pesan error",
+  "type": "NamaError"
+}</code></pre>
+<p>Untuk route tidak ditemukan (<code>NOT_FOUND</code>) status <code>404</code> dengan<br><code>message: "Endpoint NOT_FOUND..."</code>.</p></section>
+<section id="parser" class="doc-section"><h1>Parser &amp; Protokol</h1><p>Semua parser berada di <code>src/parsers/</code> dan dipilih oleh<br><code>src/parsers/factory.js</code> berdasarkan <code>connection_type</code>/<code>protocol</code>,<br><code>parser_file</code>/<code>files</code> dari registry <code>db/equipment_parsing_config.json</code>, atau ID<br><code>custom_*</code>. Parser mewarisi <code>BaseParser</code> (<code>base.js</code>) dan umumnya<br>mengembalikan:</p>
+<pre><code>{
+  success: true,
+  data: { ...parameter... },
+  status: 'Normal' | 'Warning' | 'Alarm' | 'Disconnect' | 'Waiting',
+  alarms: [], warnings: [], triggeredParams: [],
+  timestamp: ISOString
+}</code></pre>
+<p><code>BaseParser</code> menyediakan <code>extractField</code> (uint16/int16/uint8/int8/float/ascii/<br>hex + divisor), <code>checkAlarms</code> (lt/gt/eq/ne/lte/gte), <code>getStatus</code>, dan<br><code>applyThresholdOverrides</code>.</p>
+<h3 id="daftar-parser">Daftar Parser</h3>
+<div class="table-wrap"><table><thead><tr><th>ID / Tipe</th><th>File</th><th>Protokol &amp; Peralatan</th><th>Catatan Utama</th></tr></thead><tbody><tr><td><code>asterix_radar</code></td><td><code>asterix_radar.js</code></td><td>ASTERIX CAT048 radar MSSR (UDP multicast)</td><td>Target detail multi-record, <code>I048/200</code> speed/heading, <code>I048/130</code> compound, <code>I048/250</code>, <code>I048/161</code>, <code>I048/042</code>, <code>I048/170</code>; ID sintetis <code>TRK-&lt;track&gt;</code>/<code>SQ-&lt;squawk&gt;-&lt;range&gt;</code>; retensi 30 detik; integrasi Radar RASS.</td></tr><tr><td><code>asterix_adsb</code></td><td><code>asterix_adsb.js</code></td><td>ASTERIX CAT021 ADS-B (UDP multicast)</td><td>Dual edition (0.23/0.26 &amp; 2.1), ICAO/callsign/posisi/altitude/speed/heading/squawk, validasi koordinat Indonesia (lat -20..15, lon 85..155), retensi 30 detik.</td></tr><tr><td><code>asterix</code></td><td><code>asterix.js</code>, <code>asterix_parser.js</code></td><td>Parser ASTERIX generik CAT10/CAT21</td><td><code>parseAsterix</code>, <code>parseRecord</code>, helper ICAO/callsign/altitude.</td></tr><tr><td><code>ils_llz_thales421</code></td><td><code>ils_llz_thales421.js</code></td><td>ILS Localizer Thales 421 (Moxa TCP)</td><td>Frame <code>0x11 0x8D</code>, layout <code>0x0C</code> &amp; legacy, Executive/Standby MON1/MON2, frame terpotong ditahan, mode PASSIVE/ACTIVE polling Standby, heartbeat, alarm gabungan, penanda stale.</td></tr><tr><td><code>ils_gp_thales421</code></td><td><code>ils_gp_thales421.js</code></td><td>ILS Glide Path Thales 421 (Moxa TCP)</td><td>Klasifikasi Executive/Standby berbasis RF/DDM, mirror MON2, PSU subtype <code>0x1A</code>, GP Angle, frequency, heartbeat, stale.</td></tr><tr><td><code>ils_llz_normac</code>, <code>ils_llz_normac7030</code></td><td><code>ils_llz_normac.js</code></td><td>ILS LLZ Normarc NM7000</td><td>Frame HDLC <code>7E 7E 7E</code> 44 byte, little-endian power/phase, TX main/stby label, trigger polling.</td></tr><tr><td><code>ils_gp_normac</code>, <code>ils_gp_normac7030</code></td><td><code>ils_gp_normac.js</code></td><td>ILS GP Normarc</td><td>Frame 44 byte big-endian: <code>rf_level</code>, <code>crs_ddm</code>, <code>crs_width_rf</code>, <code>clr_ddm</code>, <code>crs_sdm</code>, <code>gp_angle</code>, TX label.</td></tr><tr><td><code>ils_mm_normac</code></td><td><code>ils_mm_normac.js</code></td><td>ILS Middle Marker Normarc</td><td>Header <code>7E7E7E 89 26 00</code>, MON1/MON2 mod depth/keying/RF level.</td></tr><tr><td><code>ils_mophien_llz</code></td><td><code>ils_mophien_llz.js</code></td><td>ILS LLZ Mophien PMDT (passive capture)</td><td>Frame STX <code>01 02</code> + ETX <code>01 03</code> + CRC16/AUG-CCITT, masking/unmask, register bulk <code>0x86</code>, ident, deteksi frekuensi, koneksi split TCP.</td></tr><tr><td><code>ils_mophien_gp</code></td><td><code>ils_mophien_gp.js</code></td><td>ILS GP Mophien PMDT</td><td>Decode register CL/DS/CLR (DDM/SDM/RF), frekuensi UHF, dual monitor.</td></tr><tr><td><code>dme_mophien_tdme</code></td><td><code>dme_mophien_tdme.js</code></td><td>DME T-DME Mophien PMDT</td><td>Register <code>0x86</code> &amp; tag <code>0x7E</code>, pulse spacing/duration/rise/decay, tx rate, peak power, VSWR, reply efficiency, MON1/MON2.</td></tr><tr><td><code>dvor_maru_220</code></td><td><code>dvor_maru_220.js</code></td><td>DVOR Maru 220 (TCP Moxa)</td><td>Section <code>SOH+STX+tag+data+ETX</code>, tag N1/N2/G1/G2/LC, mode PASSIVE/ACTIVE (polling 5 request), flatten + merge antar chunk.</td></tr><tr><td><code>dme_maru_310_320</code></td><td><code>dme_maru_310_320.js</code></td><td>DME Maru 310/320 (TCP)</td><td>Header HEX 8 byte + payload HEX 122 byte (<code>0x7A</code>), unit TXP1/TXP2, MON1/MON2, mode PASSIVE/ACTIVE, 9 poll request.</td></tr><tr><td><code>dvor_maru_binary</code></td><td><code>dvor_maru_binary.js</code></td><td>DVOR Maru binary (passive)</td><td>Skeleton packet SOH/STX/ETX + checksum, cache sensor per cmdId (maks 12), mode PASSIVE.</td></tr><tr><td><code>dme_mopah_binary</code></td><td><code>dme_mopah_binary.js</code></td><td>DME Mopah binary (passive)</td><td>Skeleton serupa DVOR binary dengan field default DME.</td></tr><tr><td><code>vhf_t6tv</code></td><td><code>vhf_t6tv.js</code></td><td>Park Air T6TV WebSocket</td><td>Pane HTML <code>BIT_STS</code>, <code>SYS_SET</code>, <code>RADIO_C</code>, <code>S_N_M_P</code>, <code>AMV_TXS</code>, <code>AMV_RXS</code>, <code>BIT_ESC</code>; status Normal/Warning/Alarm; prioritas nilai live <code>BIT_ESC</code>.</td></tr><tr><td><code>vhf_t6tv_snmp</code></td><td><code>vhf_t6tv_snmp.js</code></td><td>Park Air T6TV via SNMP v2c</td><td>Collector EventEmitter; OID system/RF/AM voice/BIT escalate; <code>_buildFlatResult</code> menghasilkan field yang sama dengan parser WebSocket.</td></tr><tr><td><code>vhf_marc_rse</code></td><td><code>vhf_marc_rse.js</code></td><td>MARC/RSE binary via Moxa TCP 950</td><td>SLIP framing, CRC-16/CCITT, PacketBuilder, FrameExtractor, decode T6 reply (Settings1/2, TX/RX BITE), shared client per host:port.</td></tr><tr><td><code>marc_pae</code></td><td><code>marc_pae.js</code></td><td>MARC PAE radio</td><td>SLIP/CRC dan decoder T6, multi-radio state; <code>_internal</code> diekspor untuk test.</td></tr><tr><td><code>rcms</code> (alias <code>tcp</code>/<code>udp</code>)</td><td><code>rcms.js</code></td><td>RCMS generic</td><td>Mapping byte, hex ASCII, tag format <code>TAG=VALUE;</code>, alarm &amp; override threshold.</td></tr><tr><td><code>json</code></td><td><code>factory.js</code> (JsonParser)</td><td>JSON generik</td><td>Mapping <code>json_path</code> nested/index array, divisor/unit, alarm rule; menerima objek/string/log berisi JSON.</td></tr><tr><td><code>universal_api</code></td><td><code>universal_api.js</code></td><td>HTTP pull API generik</td><td><code>fetchApiData</code> dengan template URL <code>{ip}</code>/<code>{port}</code>, mapping JSON + group/divisor/unit, <code>AbortSignal.timeout(10s)</code>.</td></tr><tr><td><code>snmp_host_resources_01</code></td><td><code>snmp_host_resources.js</code></td><td>SNMP Host Resources</td><td>Parse payload RAM/disk/CPU menjadi status Normal/Warning/Alarm.</td></tr><tr><td><code>snmp_system</code></td><td><code>snmp_system.js</code></td><td>Server/workstation/switch SNMP</td><td>Poll SNMP sistem (CPU/RAM/disk/temperature) dengan fallback CLI, timeout.</td></tr><tr><td><code>snmp_network_basic</code></td><td><code>snmp_network_basic.js</code></td><td>Switch SNMP v2c</td><td>Interface table, counter paket/CRC, custom OID, hardware health, output <code>audit_switch</code> melalui <code>switch_audit_engine</code>.</td></tr><tr><td><code>ups_netagent_snmp</code></td><td><code>ups_netagent_snmp.js</code></td><td>UPS NetAgent (RFC 1628)</td><td>Poll SNMP chunked, fallback individual, cache data terakhir, timeout.</td></tr><tr><td><code>pm5560_modbus</code></td><td><code>pm5560_modbus.js</code></td><td>Schneider PM5560 (Modbus TCP)</td><td>Frame float 13 byte + TID map, hitung PF dari KW/KVAR, rata-rata VLN/VLL, sanity bound, 24 poll request.</td></tr><tr><td><code>pm5350_modbus</code></td><td><code>pm5350_modbus.js</code></td><td>Schneider PM5350</td><td>Poll RTU-over-TCP float32, hitung PF, alarm/warning.</td></tr><tr><td><code>diris_a20</code></td><td><code>diris_a20.js</code></td><td>Socomec Diris A20</td><td>Frame RTU <code>[addr][03][40][64 data][CRC]</code>, int32 BE + skala, hitung PF &amp; rata-rata tegangan.</td></tr><tr><td><code>dse7320_modbus</code></td><td><code>dse7320_modbus.js</code></td><td>Genset DSE7320 via DSE890</td><td>Register GenComm u16/s16/u32, kode sensor tidak terpasang -&gt; <code>null</code>, batas error link beruntun.</td></tr><tr><td><code>datakom_d700_modbus</code></td><td><code>datakom_d700_modbus.js</code></td><td>Genset Datakom D700</td><td>Satu FC03 membaca 8 register sekaligus, scaling, status RUNNING/STANDBY/STOPPED, alarm code.</td></tr><tr><td><code>iologik_modbus</code></td><td><code>iologik_modbus.js</code></td><td>Moxa ioLogik 4000</td><td>Baca discrete input 48/32/16/8 bit, mapping dinamis per perangkat atau fallback DME/DVOR1/DVOR2, alarm/warning.</td></tr><tr><td><code>temp_humidity_modbus</code></td><td><code>temp_humidity_modbus.js</code></td><td>Sensor suhu/kelembaban</td><td>Coba RTU-over-TCP lalu Modbus TCP murni, validasi suhu -50..150 &amp; kelembaban 0..100, mutex per IP.</td></tr><tr><td><code>smartlink_modbus</code></td><td><code>smartlink_modbus.js</code></td><td>Acti9 SmartLink OFSD24</td><td>Register <code>14200 + 40*(ch-1)</code>, bitmask contact/connected/trip/alarm, status channel, key parameter dinamis.</td></tr><tr><td><code>ote_dtr100</code></td><td><code>ote_dtr100.js</code></td><td>OTE DTR100</td><td>Frame STX + length + payload + 2 byte, ID parameter (4, 7, 29, 45, 48, 104, dll), VSWR, polling 26 request.</td></tr></tbody></table></div>
+<h3 id="registrasi-pemilihan-parser">Registrasi &amp; Pemilihan Parser</h3>
+<ol><li><code>db/equipment_parsing_config.json</code> adalah registry parser/template untuk UI</li></ol>
+<p>dan dynamic loading (entri <code>id</code>, <code>name</code>, <code>category</code>, <code>files</code>).</p>
+<ol><li><code>ParserFactory.createParser(type, config)</code>:</li></ol>
+<ul><li>menangani ID <code>custom_*</code> dengan memetakan <code>files</code> atau nama ke parser</li></ul>
+<p>statis;</p>
+<ul><li>memuat file dari <code>config.parser_file</code>/<code>config.files</code> menggunakan</li></ul>
+<p><code>path.basename</code> dan hanya mengizinkan <code>.js</code>;</p>
+<ul><li>fallback ke <code>switch (moduleName)</code> untuk tipe statis;</li><li>mengembalikan <code>null</code> untuk tipe tidak dikenal (dan untuk <code>snmp</code>, karena</li></ul>
+<p>SNMP ditangani service khusus).</p>
+<ol><li><code>POST /api/parser/test</code> dan UI <code>public/parser-test.html</code> memungkinkan</li></ol>
+<p>pengujian sample data kapan saja.</p>
+<h3 id="limitasi-per-parser">Limitasi per Parser</h3>
+<p><code>db/limitation_config.json</code> berisi rule dengan <code>target_parsers</code>, <code>source</code>,<br>batas warning/alarm (<code>wlv/whv</code>, <code>alv/ahv</code>), dan <code>value_type</code>. Keluarga ILS<br>yang didukung: Thales LLZ (<code>ils_llz_thales421</code>), Thales GP<br>(<code>ils_gp_thales421</code>), Normac LLZ (<code>ils_llz_normac</code>, <code>ils_llz_normac7030</code>),<br>Normac GP (<code>ils_gp_normac</code>, <code>ils_gp_normac7030</code>). Generator &amp; validator:<br><code>scripts/gen_ils_limits.js</code>, <code>scripts/test_ils_limits.js</code>,<br><code>scripts/test-limit-equivalence.js</code>.</p>
+<h3 id="referensi-pengujian-parser-offline-">Referensi Pengujian Parser (Offline)</h3>
+<p>Semua parser utama diuji tanpa perangkat keras dengan frame sintetis/hex<br>riil di <code>tests/unit/parsers_*.test.js</code>. Script legacy yang tetap dapat<br>dijalankan: <code>test_ils_thales421_offline.js</code>, <code>test_switch_audit_postprocess.js</code>,<br><code>test_switch_audit_oids.js</code>, <code>test_snmp_network_basic_oids.js</code>,<br><code>test_activity_log.js</code>, <code>test_activity_publish.js</code>.</p></section>
+<section id="pengujian" class="doc-section"><h1>Panduan Pengujian Unit</h1><figure><img src="images/cakupan-test.svg" alt="Cakupan unit test"><figcaption>Cakupan unit test</figcaption></figure>
+<p><em>Gambar 6. Peta cakupan unit test per area fitur (15 file, 91 test case, 1.737 assertion).</em></p>
+<h3 id="menjalankan">Menjalankan</h3>
+<pre><code># Semua unit test (Bun &gt;= 1.4)
+bun test tests/unit
+
+# Via npm script
+npm test
+
+# Satu file / pola
+bun test tests/unit/core_utils.test.js
+bun test tests/unit/parsers_*.test.js
+
+# Semua test di folder tests (termasuk fixture lama)
+npm run test:all</code></pre>
+<p>Unit test memakai <code>bun:test</code> (<code>describe</code>, <code>test</code>, <code>expect</code>) dan tidak<br>membutuhkan perangkat keras maupun koneksi jaringan keluar. File test yang<br>membutuhkan modul jaringan memakai mock/stub (<code>snmp-native</code>, <code>fetch</code>,<br><code>require.cache</code> untuk EMS/modbus) dan file sementara di <code>os.tmpdir()</code>.</p>
+<h3 id="struktur-test">Struktur Test</h3>
+<div class="table-wrap"><table><thead><tr><th>File</th><th>Cakupan</th></tr></thead><tbody><tr><td><code>tests/unit/core_utils.test.js</code></td><td><code>BaseParser</code>, <code>thresholdEvaluator</code>, <code>ping_status_cache</code>, <code>SourceStatusGate</code>, <code>deepMerge</code>/<code>dashifyTelemetry</code>, agregasi status database.</td></tr><tr><td><code>tests/unit/activity_log.test.js</code></td><td>Parser syslog RFC3164/5424, SNMP trap v1/v2, <code>activity_store</code> (dedupe, filter, stats, persistensi, clear).</td></tr><tr><td><code>tests/unit/snmp_catalog_sensor.test.js</code></td><td><code>snmp_oid_catalog</code> (normalize, lookup exact/prefix, enrich, format), sensor suhu SNMP (ENTITY, Alcatel, UCD).</td></tr><tr><td><code>tests/unit/switch_audit.test.js</code></td><td>Konfigurasi OID dinamis (normalize, save/reset/validasi duplikat) dan <code>switch_audit_engine</code> (bps, wrap, delta, pps, temuan, health score).</td></tr><tr><td><code>tests/unit/server_audit.test.js</code></td><td><code>matchPattern</code>, <code>computeServerAudit</code> (proses, service, watchlist, unlisted, resource, UCD, health score), <code>checkTcpPort</code>.</td></tr><tr><td><code>tests/unit/radar_rass.test.js</code></td><td><code>radar_rass_engine</code> CAT034/CAT048, missing sector, system fault, dropout, Pd, Mode A/C, rekomendasi, reset.</td></tr><tr><td><code>tests/unit/capture_interface.test.js</code></td><td><code>extractTcpPayload</code> (Ethernet/IPv4/VLAN/IPv6/non-TCP), <code>TcpdumpHexStream</code>, <code>listSystemInterfaces</code>, <code>findInterfaceForIp</code>.</td></tr><tr><td><code>tests/unit/ems_sync_queue.test.js</code></td><td><code>ems.js</code> (site id, queue mapping, envelope, enabled), <code>SyncManager</code> push ke cabang, <code>RawEventQueue</code> lifecycle &amp; cleanup.</td></tr><tr><td><code>tests/unit/message_bus_activity.test.js</code></td><td><code>publishActivityEvent</code> payload/opsi ke pusat dan flag <code>ACTIVITY_PUBLISH_ENABLED</code>/<code>EMS_ENABLED</code>.</td></tr><tr><td><code>tests/unit/parsers_factory_generic.test.js</code></td><td><code>ParserFactory</code> (tipe statis, dynamic loading aman, custom ID), JsonParser, RcmsParser, UniversalApiParser, SNMP Host Resources.</td></tr><tr><td><code>tests/unit/parsers_nav.test.js</code></td><td>ASTERIX CAT048/CAT021, ASTERIX generik CAT10/21, ILS Normac LLZ/GP/MM, DVOR Maru 220, DME Maru 310/320, DVOR/DME Mopah binary.</td></tr><tr><td><code>tests/unit/parsers_ils_advanced.test.js</code></td><td>ILS Thales 421 LLZ/GP (executive, standby, layout legacy, chunk, PSU, stale) dan Mophien LLZ/GP/T-DME (CRC, frame split, register/tag).</td></tr><tr><td><code>tests/unit/parsers_power_vhf.test.js</code></td><td>PM5560, Diris A20, OTE DTR100, SmartLink, VHF T6TV WebSocket, T6TV SNMP collector, MARC RSE internal (CRC/SLIP/frame/decode T6).</td></tr><tr><td><code>tests/unit/config_network_utils.test.js</code></td><td>Validasi registry <code>equipment_parsing_config.json</code>, <code>limitation_config.json</code>, templates, profil bandara/cabang, konfigurasi audit, validator <code>network.ts</code>.</td></tr><tr><td><code>tests/unit/snmp_network_parser.test.js</code></td><td><code>snmp_network_basic.pollSNMP</code> dengan SNMP mock: interface, counter tambahan, custom OID, <code>audit_switch</code>.</td></tr></tbody></table></div>
+<p>Kurang lebih 91 test case dan 1.700+ assertion pada suite unit saat ini.</p>
+<h3 id="matriks-cakupan-fitur">Matriks Cakupan Fitur</h3>
+<div class="table-wrap"><table><thead><tr><th>Fitur</th><th>Diuji</th><th>Keterangan</th></tr></thead><tbody><tr><td>Status peralatan &amp; agregasi</td><td>Ya</td><td><code>core_utils.test.js</code></td></tr><tr><td>Threshold numerik/state/boolean</td><td>Ya</td><td><code>core_utils.test.js</code></td></tr><tr><td>Offline vs Disconnect</td><td>Ya</td><td><code>core_utils.test.js</code> (ping cache + status gate)</td></tr><tr><td>Activity Log (trap/syslog/store/publish)</td><td>Ya</td><td><code>activity_log.test.js</code>, <code>message_bus_activity.test.js</code></td></tr><tr><td>Switch Audit engine &amp; OID config</td><td>Ya</td><td><code>switch_audit.test.js</code>, <code>snmp_network_parser.test.js</code></td></tr><tr><td>Server Audit</td><td>Ya</td><td><code>server_audit.test.js</code></td></tr><tr><td>Radar RASS</td><td>Ya</td><td><code>radar_rass.test.js</code></td></tr><tr><td>Capture interface &amp; payload TCP</td><td>Ya</td><td><code>capture_interface.test.js</code></td></tr><tr><td>EMS topology &amp; SyncManager</td><td>Ya</td><td><code>ems_sync_queue.test.js</code>, <code>message_bus_activity.test.js</code></td></tr><tr><td>Raw event queue (pipeline split)</td><td>Ya</td><td><code>ems_sync_queue.test.js</code></td></tr><tr><td>Parser Factory &amp; keamanan path</td><td>Ya</td><td><code>parsers_factory_generic.test.js</code></td></tr><tr><td>Parser ASTERIX, ILS, DVOR/DME, VHF, Modbus/power, SNMP</td><td>Ya</td><td><code>parsers_*.test.js</code>, <code>snmp_network_parser.test.js</code></td></tr><tr><td>Registry limitasi &amp; parser config</td><td>Ya</td><td><code>config_network_utils.test.js</code></td></tr><tr><td>HTTP server Elysia / route end-to-end</td><td>Sebagian</td><td>Tidak dijalankan langsung di unit test (server melakukan inisialisasi background service saat import). Diuji lewat modul logika dan script manual/integrasi.</td></tr><tr><td>Koneksi perangkat nyata (TCP/UDP/SNMP/Modbus/WebSocket)</td><td>Manual</td><td>Perlu perangkat/simulator (<code>simulators/</code>, script <code>test_*</code> di root).</td></tr><tr><td>UI browser (pagination, combobox, peta, audit)</td><td>Manual</td><td>Diverifikasi di browser; logika parser HTML T6TV &amp; filter data diuji unit.</td></tr><tr><td>Persistensi file JSON/DB penuh</td><td>Sebagian</td><td><code>activity_store</code> dan <code>RawEventQueue</code> diuji dengan temp dir; <code>db/database.js</code> hanya helper murni agar tidak mengubah data runtime.</td></tr></tbody></table></div>
+<h3 id="mock-isolasi">Mock &amp; Isolasi</h3>
+<ul><li><strong>Env sementara</strong>: <code>SWITCH_ACTIVITY_LOG_PATH</code>, <code>SWITCH_AUDIT_OIDS_PATH</code></li></ul>
+<p>diarahkan ke <code>os.tmpdir()</code> dan dibersihkan di <code>afterAll</code>.</p>
+<ul><li><strong>SNMP mock</strong>: <code>tests/unit/snmp_network_parser.test.js</code> mengganti</li></ul>
+<p><code>snmp-native</code> di <code>require.cache</code> sebelum memuat parser.</p>
+<ul><li><strong>EMS mock</strong>: <code>tests/unit/message_bus_activity.test.js</code> mengganti modul</li></ul>
+<p><code>src/connection/ems</code> agar tidak membuka koneksi Solace.</p>
+<ul><li><strong>fetch mock</strong>: <code>SyncManager</code> dan <code>UniversalApiParser</code> diuji dengan</li></ul>
+<p><code>global.fetch</code> palsu lalu dipulihkan.</p>
+<ul><li><strong>Jaringan lokal</strong>: hanya <code>checkTcpPort('127.0.0.1', 1)</code> untuk memastikan</li></ul>
+<p>kegagalan cepat; tidak ada ketergantungan host eksternal.</p>
+<ul><li><strong>Cache modul</strong>: beberapa parser (mis. <code>snmp_network_basic</code>) dimuat ulang</li></ul>
+<p>setelah mock terpasang.</p>
+<h3 id="menambah-test-baru">Menambah Test Baru</h3>
+<ol><li>Buat file <code>tests/unit/&lt;nama&gt;.test.js</code>.</li><li>Gunakan <code>import { describe, test, expect } from 'bun:test';</code> dan</li></ol>
+<p><code>require('../../src/...')</code> untuk modul CommonJS aplikasi.</p>
+<ol><li>Jangan menulis ke <code>db/</code> atau <code>data/</code> runtime; gunakan path sementara</li></ol>
+<p>(<code>process.env.*_PATH</code> atau <code>fs.mkdtemp</code>) dan bersihkan di <code>afterAll</code>.</p>
+<ol><li>Untuk parser, buat helper frame sintetis (lihat contoh di</li></ol>
+<p><code>parsers_nav.test.js</code>, <code>parsers_ils_advanced.test.js</code>,<br>   <code>parsers_power_vhf.test.js</code>).</p>
+<ol><li>Jalankan <code>bun test tests/unit</code> sebelum commit.</li></ol>
+<h3 id="script-verifikasi-lama">Script Verifikasi Lama</h3>
+<p>Script berikut tetap dipertahankan di root/<code>scripts/</code> untuk pengujian<br>spesifik/manual dan dapat dijalankan dengan Node/Bun:</p>
+<pre><code>node test_ils_thales421_offline.js
+node test_switch_audit_postprocess.js
+node test_switch_audit_oids.js
+node test_snmp_network_basic_oids.js
+node test_activity_log.js
+node test_activity_publish.js
+node test_activity_listener_e2e.js
+node scripts/test_ils_limits.js
+node scripts/test-limit-equivalence.js</code></pre>
+<p>Script tersebut sebagian berisi assertion top-level (bukan <code>bun:test</code>) dan<br>sebagian memakai port/jaringan nyata (mis. listener e2e), sehingga tidak<br>dimasukkan ke <code>tests/unit/</code>.</p></section>
+
+  </main>
+</div>
+</body>
+</html>

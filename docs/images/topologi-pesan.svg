@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720">
+  <defs>
+    <style>
+      .title { font: 700 24px Arial, Helvetica, sans-serif; fill: #0f172a; }
+      .sub { font: 400 13px Arial, Helvetica, sans-serif; fill: #475569; }
+      .t { font: 700 13px Arial, Helvetica, sans-serif; fill: #0f172a; }
+      .b { font: 400 11px Arial, Helvetica, sans-serif; fill: #334155; }
+      .q { font: 700 11.5px Arial, Helvetica, sans-serif; fill: #1e3a8a; }
+      .arrow { stroke: #475569; stroke-width: 2; fill: none; marker-end: url(#arr); }
+      .arrowBlue { stroke: #2563eb; stroke-width: 2; fill: none; marker-end: url(#arrBlue); }
+      .arrowGreen { stroke: #16a34a; stroke-width: 2; fill: none; marker-end: url(#arrGreen); }
+      .arrowOrange { stroke: #ea580c; stroke-width: 2; fill: none; marker-end: url(#arrOrange); }
+    </style>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#475569"/></marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2563eb"/></marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#16a34a"/></marker>
+    <marker id="arrOrange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#ea580c"/></marker>
+    <filter id="sh" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.12"/></filter>
+  </defs>
+  <rect width="1200" height="720" fill="#f8fafc"/>
+  <text x="34" y="42" class="title">Topologi Pesan EMS Solace (AMQP 1.0) — Cabang ↔ Pusat</text>
+  <text x="34" y="64" class="sub">Env RABBITMQ_* dipertahankan untuk kompatibilitas · nama site dari SITE_ID / branch_profile.json</text>
+
+  <!-- Nodes -->
+  <g filter="url(#sh)">
+    <rect x="40" y="110" width="225" height="120" rx="12" fill="#e0f2fe" stroke="#38bdf8"/>
+    <text x="56" y="136" class="t">Cabang (MONITORING_ARIFIN_BRANCH)</text>
+    <text x="56" y="156" class="b">Collector &amp; Parser lokal</text>
+    <text x="56" y="172" class="b">message_bus.js</text>
+    <text x="56" y="188" class="b">heartbeat.js (60s)</text>
+    <text x="56" y="204" class="b">command_consumer.js</text>
+
+    <rect x="440" y="100" width="320" height="140" rx="12" fill="#fef9c3" stroke="#facc15"/>
+    <text x="456" y="126" class="t">Solace Broker (Message Topology)</text>
+    <text x="456" y="146" class="q">EVENT  → Q.COM / Q.NAV / Q.SUR / Q.DAT / Q.SUP</text>
+    <text x="456" y="164" class="q">EVENT  → EVT.CONFIG.RESULT / Q.BRANCH.HEARTBEAT</text>
+    <text x="456" y="182" class="q">COMMAND → CMD.CONFIG.&lt;SITE_ID&gt;</text>
+    <text x="456" y="200" class="q">REQUEST → REQ.EQUIPMENT.&lt;SITE_ID&gt;</text>
+    <text x="456" y="218" class="q">RESPONSE → RSP.EQUIPMENT</text>
+
+    <rect x="935" y="110" width="225" height="120" rx="12" fill="#dcfce7" stroke="#4ade80"/>
+    <text x="951" y="136" class="t">Pusat SMART-TOC (EMS)</text>
+    <text x="951" y="156" class="b">Konsumen telemetry / status</text>
+    <text x="951" y="172" class="b">Activity Log &amp; audit</text>
+    <text x="951" y="188" class="b">Kirim command threshold</text>
+    <text x="951" y="204" class="b">Minta snapshot peralatan</text>
+  </g>
+
+  <!-- arrows branch -> broker -->
+  <path d="M 265 140 C 340 140, 360 140, 438 140" class="arrowBlue"/>
+  <text x="292" y="128" class="b">publish telemetry / status / activity</text>
+  <path d="M 265 172 C 340 172, 360 172, 438 172" class="arrowGreen"/>
+  <text x="292" y="196" class="b">heartbeat / config result</text>
+  <path d="M 438 204 C 360 204, 340 204, 267 204" class="arrowOrange"/>
+  <text x="286" y="222" class="b">terima command / request</text>
+  <path d="M 265 226 C 350 240, 370 250, 490 250" class="arrowGreen"/>
+  <text x="300" y="258" class="b">snapshot.responded / threshold.applied</text>
+
+  <!-- arrows broker -> central -->
+  <path d="M 760 140 C 830 140, 860 140, 933 140" class="arrowBlue"/>
+  <path d="M 760 172 C 830 172, 860 172, 933 172" class="arrow"/>
+  <path d="M 933 204 C 860 204, 830 204, 762 204" class="arrowOrange"/>
+
+  <!-- Detail flows -->
+  <g filter="url(#sh)">
+    <rect x="40" y="310" width="350" height="170" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="56" y="336" class="t">1. Telemetri &amp; status</text>
+    <text x="56" y="356" class="b">equipment.telemetry.received</text>
+    <text x="56" y="372" class="b">  Data + _parsing_id + audit_switch/extra_metrics</text>
+    <text x="56" y="390" class="b">equipment.status.changed</text>
+    <text x="56" y="408" class="b">Throttle delta-sync: default 60s; asterix 1s</text>
+    <text x="56" y="424" class="b">(profile.emsAsterixIntervalMs)</text>
+    <text x="56" y="446" class="b">Transisi status selalu dikirim segera.</text>
+
+    <rect x="425" y="310" width="350" height="170" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="441" y="336" class="t">2. Activity Log</text>
+    <text x="441" y="356" class="b">equipment.activity.received</text>
+    <text x="441" y="372" class="b">Event baru (bukan duplikat) dari SNMP trap</text>
+    <text x="441" y="390" class="b">atau syslog; duplikat 15s hanya count++.</text>
+    <text x="441" y="408" class="b">Payload: activity_id, equipment_id, source_ip,</text>
+    <text x="441" y="424" class="b">type, severity, activity_category, message,</text>
+    <text x="441" y="440" class="b">first_seen, occurred_at, details.</text>
+
+    <rect x="810" y="310" width="350" height="170" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="826" y="336" class="t">3. Command &amp; Request pusat</text>
+    <text x="826" y="356" class="b">configuration.threshold.apply →</text>
+    <text x="826" y="372" class="b">  CMD.CONFIG.&lt;SITE_ID&gt; (command_consumer)</text>
+    <text x="826" y="390" class="b">equipment.snapshot.requested →</text>
+    <text x="826" y="406" class="b">  REQ.EQUIPMENT.&lt;SITE_ID&gt;</text>
+    <text x="826" y="424" class="b">Hasil: configuration.threshold.applied/failed,</text>
+    <text x="826" y="440" class="b">equipment.snapshot.responded.</text>
+  </g>
+
+  <!-- Config sync -->
+  <g filter="url(#sh)">
+    <rect x="40" y="520" width="1120" height="160" rx="12" fill="#eff6ff" stroke="#93c5fd"/>
+    <text x="56" y="546" class="t">4. Sinkronisasi Konfigurasi HTTP (di luar broker)</text>
+    <text x="56" y="570" class="b">Pusat (IS_CENTRAL=true) → SyncManager.pushConfigToBranches(configType, payload) → POST http://&lt;ipBranch&gt;:3100/api/sync/config</text>
+    <text x="56" y="590" class="b">Header: X-Sync-Token: ARIFIN-SYNC-2026 · configType: equipment | airports | parsers | auth | limitations | templates | users | sup-category</text>
+    <text x="56" y="610" class="b">Cabang menulis file JSON di db/ lalu restart PM2 (monitoring-arifin, monitoring-collector, monitoring-processor).</text>
+    <text x="56" y="634" class="b">Cabang → Pusat: pushSyncToTOC() ke TOC_API_URL (POST JSON branchId, equipment, limitations, parsing_configs).</text>
+    <text x="56" y="658" class="b">Manual resync limitasi: POST /api/limitations/push-to-branches (role superadmin/admin/user_pusat).</text>
+  </g>
+</svg>

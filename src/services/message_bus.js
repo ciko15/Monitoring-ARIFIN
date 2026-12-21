@@ -105,6 +105,10 @@ async function publishEquipmentTelemetry(datalog, equipment = {}, options = {}) 
         }
     }
 
+    const sourceType = (finalData && finalData.source_type)
+        || (parsingId === 'asterix_adsb' ? 'adsb' : null)
+        || (datalog.source_type || null);
+
     const payload = {
         equipment_id: datalog.equipmentId,
         equipment_name: datalog.equipment_name,
@@ -117,6 +121,7 @@ async function publishEquipmentTelemetry(datalog, equipment = {}, options = {}) 
         source_parsing_id: parsingId,
         parsing_id: parsingId,
         connection_type: datalog.connection_type,
+        ...(sourceType ? { source_type: sourceType } : {}),
         status: datalog.status,
         source_status: sourceStatus,
         equipment_status: equipmentStatus,

@@ -11,6 +11,7 @@ const RawEventQueue = require('./raw_event_queue');
 const { SourceStatusGate } = require('./source_status_gate');
 const { recordPingStatus } = require('../utils/ping_status_cache');
 const { resolveCaptureInterface, listCaptureInterfaces, extractTcpPayload, TcpdumpHexStream } = require('../network/capture-interface');
+const { normalizeAdsbSourceConfig, describeFix } = require('../utils/adsb_source_fix');
 const { exec } = require('child_process');
 
 const RAW_DEBUG = String(process.env.RAW_DEBUG || 'false').toLowerCase() === 'true';
@@ -960,10 +961,31 @@ class NetworkListenerService {
             const sources = await db.getAllOtentication();
             console.log(`[NetworkListener] Found ${sources.length} total sources`);
 
+            // Auto-perbaiki source ADS-B yang salah parser (mis. asterix_radar -> asterix_adsb)
+            let adsbFixed = 0;
+            for (const source of sources) {
+                const fix = normalizeAdsbSourceConfig(source);
+                if (!fix.changed) continue;
+                console.warn(`[NetworkListener] Auto-correct ADS-B source ${describeFix(source, fix)}`);
+                Object.assign(source, fix.updates);
+                adsbFixed++;
+                try {
+                    if (typeof db.updateOtentication === 'function' && source.id !== undefined) {
+                        await db.updateOtentication(source.id, fix.updates);
+                    }
+                } catch (persistErr) {
+                    console.warn(`[NetworkListener] Gagal menyimpan koreksi parser untuk ${source.name}: ${persistErr.message}`);
+                }
+            }
+            if (adsbFixed > 0) {
+                console.warn(`[NetworkListener] ${adsbFixed} source ADS-B dikoreksi otomatis ke asterix_adsb. Jalankan scripts/fix-adsb-sources.js bila ingin migrasi permanen.`);
+            }
+
             // Parsers yang tidak butuh port (SNMP pakai UDP 161 internal) atau memiliki default port internal
             const PORTLESS_PARSERS = [
                 'snmp_system', 'snmp_host_resources_01', 'snmp_network_basic', 'ups_netagent_snmp', 'vhf_t6tv_snmp', 'vhf_t6tv',
-                'ils_mophien_llz', 'ils_mophien_gp', 'dme_mophien_tdme', 'ils_gp_normac', 'ils_llz_normac'
+                'ils_mophien_llz', 'ils_mophien_gp', 'dme_mophien_tdme', 'ils_gp_normac', 'ils_llz_normac',
+                'asterix_radar', 'asterix_adsb'
             ];
             const startBatchSize = parseInt(process.env.COLLECTOR_START_BATCH_SIZE || '') || 25;
             const startBatchDelayMs = parseInt(process.env.COLLECTOR_START_BATCH_DELAY_MS || '') || 1000;
@@ -2287,6 +2309,8 @@ class NetworkListenerService {
         const parser = new ParserClass({
             equipt_id,
             name: location || name,
+            station: name,
+            location: location || null,
             lat: hasSourceCoords ? srcLat : 0,
             lon: hasSourceCoords ? srcLon : 0,
             sac: sac || 0,
@@ -2402,7 +2426,7 @@ class NetworkListenerService {
         }, 5000);
 
         this._asterixTimers.set(id, timeoutCheck);
-        console.log(`[Asterix] Listener started: ${name} (${mcastIp}:${port} / ${parserId})`);
+        console.log(`[Asterix] Listener started: ${name} (${mcastIp}:${port} / ${parserId})${parserId === 'asterix_adsb' ? ` station=${parser._name} sac/sic=${parser._sac}/${parser._sic}` : ''}`);
     }
 
     startMarcRseListener(source) {
@@ -2780,6 +2804,13 @@ class NetworkListenerService {
     }
 
     async startListener(source) {
+        // Pastikan source ADS-B selalu memakai parser asterix_adsb (idempotent).
+        const sourceFix = normalizeAdsbSourceConfig(source);
+        if (sourceFix.changed) {
+            console.warn(`[NetworkListener] Auto-correct ADS-B source ${describeFix(source, sourceFix)}`);
+            Object.assign(source, sourceFix.updates);
+        }
+
         const { id, equipt_id, ip_address, udp_port, tcp_port, parsing_id } = source;
         const port = parseInt(udp_port || tcp_port);
         const protocol = udp_port ? 'udp' : 'tcp';
@@ -2883,7 +2914,7 @@ class NetworkListenerService {
         }
 
         // ASTERIX ADS-B CAT021 (UDP multicast shared port 50000)
-        if (parsing_id === 'asterix_adsb') {
+        if (moduleName === 'asterix_adsb' || parsing_id === 'asterix_adsb') {
             this.startAsterixListener(source, 'asterix_adsb');
             return;
         }
@@ -3246,4 +3277,5 @@ module.exports.clearLimitsCache = clearLimitsCache;
 module.exports.getLimitsCached = getLimitsCached;
 module.exports.limitMatchesKey = limitMatchesKey;
 module.exports.ALIAS_MAP = ALIAS_MAP;
+module.exports.normalizeAdsbSourceConfig = normalizeAdsbSourceConfig;
 

@@ -2,6 +2,13 @@
 
 Sistem monitoring peralatan navigasi dan komunikasi penerbangan secara real-time dengan dukungan multi-protokol (UDP, TCP, SNMP, Modbus) dan visualisasi geografis.
 
+## 📚 Dokumentasi & Unit Test
+
+- Dokumentasi lengkap (Markdown + diagram): [`docs/README.md`](docs/README.md) dan [`docs/DOKUMENTASI_LENGKAP.md`](docs/DOKUMENTASI_LENGKAP.md)
+- Halaman dokumentasi siap buka di browser (dengan gambar diagram): [`docs/index.html`](docs/index.html)
+- Dokumen Word (gambar tertanam): [`docs/Dokumentasi-Monitoring-ARIFIN.docx`](docs/Dokumentasi-Monitoring-ARIFIN.docx)
+- Unit test semua fitur: `npm test` (lihat panduan di [`docs/PENGUJIAN.md`](docs/PENGUJIAN.md))
+
 ## 🚀 Cara Menjalankan Aplikasi
 
 ### Persyaratan Sistem

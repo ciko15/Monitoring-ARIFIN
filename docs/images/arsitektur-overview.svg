@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760">
+  <defs>
+    <style>
+      .title { font: 700 26px Arial, Helvetica, sans-serif; fill: #0f172a; }
+      .subtitle { font: 400 14px Arial, Helvetica, sans-serif; fill: #475569; }
+      .layerTitle { font: 700 16px Arial, Helvetica, sans-serif; fill: #0f172a; }
+      .boxTitle { font: 700 14px Arial, Helvetica, sans-serif; fill: #0f172a; }
+      .boxText { font: 400 12px Arial, Helvetica, sans-serif; fill: #334155; }
+      .small { font: 400 11px Arial, Helvetica, sans-serif; fill: #475569; }
+      .arrow { stroke: #64748b; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .biarrow { stroke: #64748b; stroke-width: 2; fill: none; marker-start: url(#arrowStart); marker-end: url(#arrow); }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrowStart" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 10 0 L 0 5 L 10 10 z" fill="#64748b"/>
+    </marker>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.12"/>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="760" fill="#f8fafc"/>
+  <text x="40" y="46" class="title">Arsitektur Monitoring ARIFIN</text>
+  <text x="40" y="70" class="subtitle">Bun + ElysiaJS · Multi-protokol (UDP/TCP/SNMP/Modbus/WebSocket/HTTP) · Sinkronisasi Pusat–Cabang</text>
+
+  <!-- Layer 1: Frontend -->
+  <rect x="40" y="100" width="1120" height="92" rx="14" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+  <text x="60" y="126" class="layerTitle">1. Frontend / Browser (public/)</text>
+  <g filter="url(#shadow)">
+    <rect x="60" y="138" width="200" height="40" rx="8" fill="#ffffff" stroke="#bfdbfe"/>
+    <text x="76" y="163" class="boxTitle">Dashboard &amp; Peta</text>
+    <rect x="276" y="138" width="210" height="40" rx="8" fill="#ffffff" stroke="#bfdbfe"/>
+    <text x="292" y="163" class="boxTitle">Configuration &amp; Data Source</text>
+    <rect x="502" y="138" width="180" height="40" rx="8" fill="#ffffff" stroke="#bfdbfe"/>
+    <text x="518" y="163" class="boxTitle">Switch / Server / Radar Audit</text>
+    <rect x="698" y="138" width="170" height="40" rx="8" fill="#ffffff" stroke="#bfdbfe"/>
+    <text x="714" y="163" class="boxTitle">Network Tools &amp; Sniffer</text>
+    <rect x="884" y="138" width="256" height="40" rx="8" fill="#ffffff" stroke="#bfdbfe"/>
+    <text x="900" y="163" class="boxTitle">History Logs · Parser Test · SNMP Monitor</text>
+  </g>
+
+  <!-- Layer 2: Server -->
+  <rect x="40" y="220" width="1120" height="130" rx="14" fill="#ecfdf5" stroke="#86efac" stroke-width="1.5"/>
+  <text x="60" y="246" class="layerTitle">2. HTTP Server &amp; Realtime (src/server.ts · ElysiaJS · Port 3100)</text>
+  <g filter="url(#shadow)">
+    <rect x="60" y="262" width="250" height="70" rx="8" fill="#ffffff" stroke="#bbf7d0"/>
+    <text x="76" y="286" class="boxTitle">REST API &amp; Static Plugin</text>
+    <text x="76" y="304" class="boxText">Config CRUD, dashboard, network,</text>
+    <text x="76" y="320" class="boxText">audit, parser test, messaging</text>
+    <rect x="326" y="262" width="240" height="70" rx="8" fill="#ffffff" stroke="#bbf7d0"/>
+    <text x="342" y="286" class="boxTitle">WebSocket &amp; Watchdog</text>
+    <text x="342" y="304" class="boxText">Realtime broadcast, watchdog 60s,</text>
+    <text x="342" y="320" class="boxText">cleanup log 00:00 UTC</text>
+    <rect x="582" y="262" width="260" height="70" rx="8" fill="#ffffff" stroke="#bbf7d0"/>
+    <text x="598" y="286" class="boxTitle">Sync Pusat ↔ Cabang</text>
+    <text x="598" y="304" class="boxText">SyncManager · /api/sync/config</text>
+    <text x="598" y="320" class="boxText">X-Sync-Token · pushSyncToTOC</text>
+    <rect x="858" y="262" width="282" height="70" rx="8" fill="#ffffff" stroke="#bbf7d0"/>
+    <text x="874" y="286" class="boxTitle">Activity Listener (UDP)</text>
+    <text x="874" y="304" class="boxText">SNMP Trap 162 · Syslog 514</text>
+    <text x="874" y="320" class="boxText">dedupe 15s · ring buffer 5000 event</text>
+  </g>
+
+  <!-- Layer 3: Services & Engines -->
+  <rect x="40" y="378" width="1120" height="160" rx="14" fill="#fefce8" stroke="#fde047" stroke-width="1.5"/>
+  <text x="60" y="404" class="layerTitle">3. Collector, Processor, Services &amp; Engines</text>
+  <g filter="url(#shadow)">
+    <rect x="60" y="420" width="205" height="98" rx="8" fill="#ffffff" stroke="#fde68a"/>
+    <text x="76" y="444" class="boxTitle">Collector / Listener</text>
+    <text x="76" y="462" class="boxText">connection/manager.js</text>
+    <text x="76" y="478" class="boxText">network_listener.js</text>
+    <text x="76" y="494" class="boxText">scheduler/collector.js</text>
+    <text x="76" y="510" class="boxText">capture-interface.js</text>
+
+    <rect x="281" y="420" width="210" height="98" rx="8" fill="#ffffff" stroke="#fde68a"/>
+    <text x="297" y="444" class="boxTitle">Parser Factory</text>
+    <text x="297" y="462" class="boxText">src/parsers/factory.js</text>
+    <text x="297" y="478" class="boxText">ASTERIX · ILS · DVOR/DME</text>
+    <text x="297" y="494" class="boxText">VHF · Modbus · SNMP · OTE</text>
+    <text x="297" y="510" class="boxText">Universal API · JSON</text>
+
+    <rect x="507" y="420" width="210" height="98" rx="8" fill="#ffffff" stroke="#fde68a"/>
+    <text x="523" y="444" class="boxTitle">Evaluation &amp; Status</text>
+    <text x="523" y="462" class="boxText">thresholdEvaluator.js</text>
+    <text x="523" y="478" class="boxText">source_status_gate.js</text>
+    <text x="523" y="494" class="boxText">ping_status_cache.js</text>
+    <text x="523" y="510" class="boxText">equipment.js (deepMerge)</text>
+
+    <rect x="733" y="420" width="200" height="98" rx="8" fill="#ffffff" stroke="#fde68a"/>
+    <text x="749" y="444" class="boxTitle">Audit Engines</text>
+    <text x="749" y="462" class="boxText">switch_audit_engine.js</text>
+    <text x="749" y="478" class="boxText">server_audit_engine.js</text>
+    <text x="749" y="494" class="boxText">radar_rass_engine.js</text>
+    <text x="749" y="510" class="boxText">activity_store.js</text>
+
+    <rect x="949" y="420" width="191" height="98" rx="8" fill="#ffffff" stroke="#fde68a"/>
+    <text x="965" y="444" class="boxTitle">Pipeline Split</text>
+    <text x="965" y="462" class="boxText">raw_event_queue.js</text>
+    <text x="965" y="478" class="boxText">queued_data_processor.js</text>
+    <text x="965" y="494" class="boxText">command_consumer.js</text>
+    <text x="965" y="510" class="boxText">heartbeat.js</text>
+  </g>
+
+  <!-- Layer 4: Storage & External -->
+  <rect x="40" y="562" width="540" height="160" rx="14" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="1.5"/>
+  <text x="60" y="588" class="layerTitle">4. Storage Lokal</text>
+  <g filter="url(#shadow)">
+    <rect x="60" y="604" width="230" height="98" rx="8" fill="#ffffff" stroke="#ddd6fe"/>
+    <text x="76" y="628" class="boxTitle">db/database.js + db/*.json</text>
+    <text x="76" y="646" class="boxText">equipment · airport · limitation</text>
+    <text x="76" y="662" class="boxText">parsing · template · users</text>
+    <text x="76" y="678" class="boxText">oid catalog · watchlist</text>
+    <text x="76" y="694" class="boxText">switch_audit_oids.json*</text>
+    <rect x="306" y="604" width="250" height="98" rx="8" fill="#ffffff" stroke="#ddd6fe"/>
+    <text x="322" y="628" class="boxTitle">Logs &amp; Queue</text>
+    <text x="322" y="646" class="boxText">data/YYYY-MM/DD/*.log (JSONL)</text>
+    <text x="322" y="662" class="boxText">data/raw-queue/{pending,processing,failed}</text>
+    <text x="322" y="678" class="boxText">db/switch_activity_log.json*</text>
+    <text x="322" y="694" class="boxText">(* runtime, di-ignore git)</text>
+  </g>
+
+  <rect x="600" y="562" width="560" height="160" rx="14" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.5"/>
+  <text x="620" y="588" class="layerTitle">5. Eksternal</text>
+  <g filter="url(#shadow)">
+    <rect x="620" y="604" width="165" height="98" rx="8" fill="#ffffff" stroke="#fecaca"/>
+    <text x="636" y="628" class="boxTitle">Peralatan</text>
+    <text x="636" y="646" class="boxText">Radar / ADS-B</text>
+    <text x="636" y="662" class="boxText">ILS / DVOR / DME</text>
+    <text x="636" y="678" class="boxText">VHF / Switch / UPS</text>
+    <text x="636" y="694" class="boxText">Modbus / SNMP</text>
+
+    <rect x="801" y="604" width="165" height="98" rx="8" fill="#ffffff" stroke="#fecaca"/>
+    <text x="817" y="628" class="boxTitle">Solace AMQP 1.0</text>
+    <text x="817" y="646" class="boxText">Q.COM / NAV / SUR /</text>
+    <text x="817" y="662" class="boxText">DAT / SUP</text>
+    <text x="817" y="678" class="boxText">CMD / REQ / RSP</text>
+    <text x="817" y="694" class="boxText">EVT / activity</text>
+
+    <rect x="982" y="604" width="158" height="98" rx="8" fill="#ffffff" stroke="#fecaca"/>
+    <text x="998" y="628" class="boxTitle">Pusat SMART-TOC</text>
+    <text x="998" y="646" class="boxText">Telemetry &amp; status</text>
+    <text x="998" y="662" class="boxText">Threshold apply</text>
+    <text x="998" y="678" class="boxText">Snapshot request</text>
+    <text x="998" y="694" class="boxText">Activity events</text>
+  </g>
+
+  <!-- arrows between layers -->
+  <path d="M 600 192 L 600 218" class="biarrow"/>
+  <path d="M 600 350 L 600 376" class="biarrow"/>
+  <path d="M 320 538 L 320 560" class="biarrow"/>
+  <path d="M 880 538 L 880 560" class="biarrow"/>
+  <text x="612" y="211" class="small">HTTP / WS</text>
+  <text x="612" y="370" class="small">service calls</text>
+</svg>

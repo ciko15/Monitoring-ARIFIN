@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760">
+  <defs>
+    <style>
+      .title { font: 700 24px Arial, Helvetica, sans-serif; fill: #0f172a; }
+      .sub { font: 400 13px Arial, Helvetica, sans-serif; fill: #475569; }
+      .center { font: 700 20px Arial, Helvetica, sans-serif; fill: #ffffff; text-anchor: middle; }
+      .t { font: 700 13px Arial, Helvetica, sans-serif; fill: #0f172a; text-anchor: middle; }
+      .b { font: 400 11px Arial, Helvetica, sans-serif; fill: #334155; text-anchor: middle; }
+      .num { font: 700 18px Arial, Helvetica, sans-serif; fill: #0f172a; text-anchor: middle; }
+      .line { stroke: #94a3b8; stroke-width: 1.5; fill: none; }
+    </style>
+    <filter id="sh" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.14"/></filter>
+  </defs>
+  <rect width="1200" height="760" fill="#f8fafc"/>
+  <text x="34" y="42" class="title">Peta Cakupan Unit Test (bun test tests/unit)</text>
+  <text x="34" y="64" class="sub">15 file test · 91 test case · 1.737 assertion · tanpa perangkat keras / broker eksternal</text>
+
+  <!-- Center -->
+  <g filter="url(#sh)">
+    <circle cx="600" cy="390" r="92" fill="#1d4ed8"/>
+    <text x="600" y="378" class="center">Monitoring</text>
+    <text x="600" y="402" class="center">ARIFIN</text>
+    <text x="600" y="426" class="center" style="font-size:13px;font-weight:400">Unit Test Suite</text>
+  </g>
+
+  <!-- connecting lines -->
+  <g class="line">
+    <path d="M 600 298 L 600 210"/>
+    <path d="M 682 336 L 810 250"/>
+    <path d="M 692 400 L 900 400"/>
+    <path d="M 680 448 L 820 560"/>
+    <path d="M 600 482 L 600 580"/>
+    <path d="M 520 448 L 380 560"/>
+    <path d="M 508 400 L 300 400"/>
+    <path d="M 518 336 L 390 250"/>
+    <path d="M 552 306 L 250 180"/>
+    <path d="M 648 306 L 950 180"/>
+    <path d="M 535 468 L 260 620"/>
+    <path d="M 665 468 L 940 620"/>
+  </g>
+
+  <!-- Cards row 1 -->
+  <g filter="url(#sh)">
+    <rect x="420" y="120" width="360" height="88" rx="12" fill="#ffffff" stroke="#93c5fd"/>
+    <text x="600" y="146" class="t">Core &amp; Status</text>
+    <text x="600" y="166" class="b">BaseParser · thresholdEvaluator · ping cache</text>
+    <text x="600" y="182" class="b">SourceStatusGate · deepMerge/dashify · agregasi status</text>
+    <text x="600" y="198" class="b">core_utils.test.js</text>
+
+    <rect x="810" y="120" width="330" height="88" rx="12" fill="#ffffff" stroke="#86efac"/>
+    <text x="975" y="146" class="t">Activity Log &amp; Messaging</text>
+    <text x="975" y="166" class="b">syslog RFC3164/5424 · SNMP trap v1/v2</text>
+    <text x="975" y="182" class="b">activity_store · publishActivityEvent</text>
+    <text x="975" y="198" class="b">activity_log · message_bus_activity tests</text>
+
+    <rect x="140" y="120" width="310" height="88" rx="12" fill="#ffffff" stroke="#fcd34d"/>
+    <text x="295" y="146" class="t">Audit Engines</text>
+    <text x="295" y="166" class="b">Switch Audit (OID config, bps, findings)</text>
+    <text x="295" y="182" class="b">Server Audit · Radar RASS</text>
+    <text x="295" y="198" class="b">switch_audit · server_audit · radar_rass tests</text>
+  </g>
+
+  <!-- Cards row 2 -->
+  <g filter="url(#sh)">
+    <rect x="100" y="340" width="250" height="118" rx="12" fill="#ffffff" stroke="#c4b5fd"/>
+    <text x="225" y="366" class="t">SNMP &amp; Network</text>
+    <text x="225" y="386" class="b">snmp_oid_catalog · sensor utils</text>
+    <text x="225" y="402" class="b">snmp_network_basic (mock)</text>
+    <text x="225" y="418" class="b">capture-interface · payload TCP</text>
+    <text x="225" y="434" class="b">network.ts validators</text>
+    <text x="225" y="450" class="b">snmp_catalog_sensor · snmp_network_parser</text>
+
+    <rect x="860" y="340" width="250" height="118" rx="12" fill="#ffffff" stroke="#fca5a5"/>
+    <text x="985" y="366" class="t">Sinkronisasi &amp; Queue</text>
+    <text x="985" y="386" class="b">ems.js queue mapping / envelope</text>
+    <text x="985" y="402" class="b">SyncManager (fetch mock)</text>
+    <text x="985" y="418" class="b">RawEventQueue lifecycle</text>
+    <text x="985" y="434" class="b">file JSONL · temp dir</text>
+    <text x="985" y="450" class="b">ems_sync_queue.test.js</text>
+  </g>
+
+  <!-- Cards row 3 -->
+  <g filter="url(#sh)">
+    <rect x="150" y="520" width="340" height="100" rx="12" fill="#ffffff" stroke="#fdba74"/>
+    <text x="320" y="546" class="t">Parser Navigasi &amp; ILS</text>
+    <text x="320" y="566" class="b">ASTERIX CAT048/CAT021/generik · ILS Normac LLZ/GP/MM</text>
+    <text x="320" y="582" class="b">DVOR/DME Maru &amp; Mopah binary</text>
+    <text x="320" y="598" class="b">Thales 421 LLZ/GP · Mophien LLZ/GP/T-DME</text>
+    <text x="320" y="614" class="b">parsers_nav · parsers_ils_advanced tests</text>
+
+    <rect x="520" y="540" width="300" height="95" rx="12" fill="#ffffff" stroke="#7dd3fc"/>
+    <text x="670" y="566" class="t">Parser Power, Modbus &amp; VHF</text>
+    <text x="670" y="586" class="b">PM5560 · Diris A20 · OTE DTR100</text>
+    <text x="670" y="602" class="b">SmartLink · T6TV WebSocket/SNMP</text>
+    <text x="670" y="618" class="b">MARC RSE (CRC/SLIP/decode)</text>
+
+    <rect x="860" y="520" width="300" height="100" rx="12" fill="#ffffff" stroke="#86efac"/>
+    <text x="1010" y="546" class="t">Factory &amp; Registry</text>
+    <text x="1010" y="566" class="b">ParserFactory (static + dynamic aman)</text>
+    <text x="1010" y="582" class="b">JsonParser · Rcms · Universal API</text>
+    <text x="1010" y="598" class="b">Validasi parsing/limitation/template</text>
+    <text x="1010" y="614" class="b">parsers_factory_generic · config_network_utils</text>
+  </g>
+
+  <text x="600" y="730" class="b">Gambar 5. Cakupan unit test per area fitur. Detail file ada di docs/PENGUJIAN.md.</text>
+</svg>

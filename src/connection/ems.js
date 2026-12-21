@@ -65,6 +65,29 @@ function withTimeout(promise, timeoutMs, label) {
     });
 }
 
+function clearSenders() {
+    for (const sender of senders.values()) {
+        try {
+            const closeResult = sender && typeof sender.close === 'function' ? sender.close() : null;
+            if (closeResult && typeof closeResult.catch === 'function') closeResult.catch(() => {});
+        } catch (_) {}
+    }
+    senders.clear();
+}
+
+function resetConnectionState() {
+    const oldConnection = connection;
+    connection = null;
+    connectPromise = null;
+    clearSenders();
+    if (oldConnection) {
+        try {
+            const closeResult = oldConnection.close();
+            if (closeResult && typeof closeResult.catch === 'function') closeResult.catch(() => {});
+        } catch (_) {}
+    }
+}
+
 function readBranchProfileSync() {
     try {
         const profilePath = path.resolve(process.cwd(), 'db', 'branch_profile.json');
@@ -183,7 +206,7 @@ async function connect() {
                 }
                 connection = null;
                 connectPromise = null;
-                senders.clear();
+                clearSenders();
             });
 
             connection.on('connection_close', () => {
@@ -192,7 +215,7 @@ async function connect() {
                 }
                 connection = null;
                 connectPromise = null;
-                senders.clear();
+                clearSenders();
             });
 
             connection.on('disconnected', (context) => {
@@ -201,7 +224,7 @@ async function connect() {
                 }
                 connection = null;
                 connectPromise = null;
-                senders.clear();
+                clearSenders();
             });
 
             currentBackoffMs = 0;
@@ -210,10 +233,7 @@ async function connect() {
 
             return connection;
         } catch (error) {
-            try { if (connection) connection.close().catch(() => {}); } catch (_) {}
-            connection = null;
-            connectPromise = null;
-            senders.clear();
+            resetConnectionState();
             currentBackoffMs = currentBackoffMs
                 ? Math.min(currentBackoffMs * 2, EMS_MAX_BACKOFF_MS)
                 : EMS_RETRY_BACKOFF_MS;
@@ -303,17 +323,16 @@ async function sendToQueue(queue, message) {
     if (!sender || !sender.isOpen()) {
         const targetAddress = queue.startsWith('queue://') ? queue : `queue://${queue}`;
         try {
-            sender = await conn.createSender({
-                target: { address: targetAddress }
-            });
+            sender = await withTimeout(
+                conn.createSender({ target: { address: targetAddress } }),
+                EMS_PUBLISH_TIMEOUT_MS,
+                `Solace AMQP createSender ${queue}`
+            );
             senders.set(queue, sender);
         } catch (error) {
             if (connection === conn) {
                 console.warn(`[EMS] Gagal membuat sender (kemungkinan koneksi nyangkut/timeout). Memaksa reset koneksi AMQP: ${error.message}`);
-                try { await conn.close(); } catch (e) {}
-                connection = null;
-                connectPromise = null;
-                senders.clear();
+                resetConnectionState();
             }
             throw error;
         }
@@ -324,22 +343,23 @@ async function sendToQueue(queue, message) {
     const timestamp = message?.header?.TIMESTAMP || message?.header?.sent_at || new Date().toISOString();
 
     try {
-        await sender.send({
-            durable: true, // WAJIB untuk Guaranteed Delivery di Solace
-            body: JSON.stringify(message),
-            message_annotations: {
-                REQUEST_TYPE: requestType,
-                SOURCE_SERVICE: sourceService,
-                TIMESTAMP: timestamp
-            }
-        });
+        await withTimeout(
+            sender.send({
+                durable: true, // WAJIB untuk Guaranteed Delivery di Solace
+                body: JSON.stringify(message),
+                message_annotations: {
+                    REQUEST_TYPE: requestType,
+                    SOURCE_SERVICE: sourceService,
+                    TIMESTAMP: timestamp
+                }
+            }),
+            EMS_PUBLISH_TIMEOUT_MS,
+            `Solace AMQP send ${queue}`
+        );
     } catch (error) {
         if (connection === conn) {
             console.warn(`[EMS] Gagal mengirim pesan. Memaksa reset koneksi AMQP: ${error.message}`);
-            try { await conn.close(); } catch (e) {}
-            connection = null;
-            connectPromise = null;
-            senders.clear();
+            resetConnectionState();
         }
         throw error;
     }
