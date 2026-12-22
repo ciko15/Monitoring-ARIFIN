@@ -1,8 +1,11 @@
 # Panduan Pengujian Unit
 
+> Dokumen unit test lengkap (daftar seluruh 106 test case per file) tersedia di
+> [`DOKUMENTASI_UNIT_TEST.md`](./DOKUMENTASI_UNIT_TEST.md).
+
 ![Cakupan unit test](images/cakupan-test.svg)
 
-*Gambar 6. Peta cakupan unit test per area fitur (15 file, 91 test case, 1.737 assertion).*
+*Gambar 6. Peta cakupan unit test per area fitur (16 file, 106 test case, 1.884 assertion).*
 
 ## Menjalankan
 
@@ -38,7 +41,8 @@ membutuhkan modul jaringan memakai mock/stub (`snmp-native`, `fetch`,
 | `tests/unit/radar_rass.test.js` | `radar_rass_engine` CAT034/CAT048, missing sector, system fault, dropout, Pd, Mode A/C, rekomendasi, reset. |
 | `tests/unit/capture_interface.test.js` | `extractTcpPayload` (Ethernet/IPv4/VLAN/IPv6/non-TCP), `TcpdumpHexStream`, `listSystemInterfaces`, `findInterfaceForIp`. |
 | `tests/unit/ems_sync_queue.test.js` | `ems.js` (site id, queue mapping, envelope, enabled), `SyncManager` push ke cabang, `RawEventQueue` lifecycle & cleanup. |
-| `tests/unit/message_bus_activity.test.js` | `publishActivityEvent` payload/opsi ke pusat dan flag `ACTIVITY_PUBLISH_ENABLED`/`EMS_ENABLED`. |
+| `tests/unit/message_bus_activity.test.js` | `publishActivityEvent` payload/opsi ke pusat, flag `ACTIVITY_PUBLISH_ENABLED`/`EMS_ENABLED`, dan payload telemetri ADS-B (`targets_detail`, `parsing_id`, `connection_type`, `source_type`). |
+| `tests/unit/adsb_surabaya.test.js` | CAT021 Edisi 2.1, `I021/130`/`131`, multi-target, validasi koordinat, log invalid (`reason`/`hex`), retensi `last_seen`, resolver station Surabaya/WARR, replay hex, normalisasi source ADS-B. |
 | `tests/unit/parsers_factory_generic.test.js` | `ParserFactory` (tipe statis, dynamic loading aman, custom ID), JsonParser, RcmsParser, UniversalApiParser, SNMP Host Resources. |
 | `tests/unit/parsers_nav.test.js` | ASTERIX CAT048/CAT021, ASTERIX generik CAT10/21, ILS Normac LLZ/GP/MM, DVOR Maru 220, DME Maru 310/320, DVOR/DME Mopah binary. |
 | `tests/unit/parsers_ils_advanced.test.js` | ILS Thales 421 LLZ/GP (executive, standby, layout legacy, chunk, PSU, stale) dan Mophien LLZ/GP/T-DME (CRC, frame split, register/tag). |
@@ -46,7 +50,9 @@ membutuhkan modul jaringan memakai mock/stub (`snmp-native`, `fetch`,
 | `tests/unit/config_network_utils.test.js` | Validasi registry `equipment_parsing_config.json`, `limitation_config.json`, templates, profil bandara/cabang, konfigurasi audit, validator `network.ts`. |
 | `tests/unit/snmp_network_parser.test.js` | `snmp_network_basic.pollSNMP` dengan SNMP mock: interface, counter tambahan, custom OID, `audit_switch`. |
 
-Kurang lebih 91 test case dan 1.700+ assertion pada suite unit saat ini.
+Total saat ini: **16 file, 106 test case, 1.884 assertion** (semua lulus).
+Daftar lengkap setiap test case ada di
+[`DOKUMENTASI_UNIT_TEST.md`](./DOKUMENTASI_UNIT_TEST.md).
 
 ## Matriks Cakupan Fitur
 

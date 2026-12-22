@@ -15,11 +15,13 @@ pengujian unit untuk aplikasi Monitoring ARIFIN (versi 1.2.1).
 | [ARSITEKTUR.md](./ARSITEKTUR.md) | Struktur komponen, alur data, role runtime (`SERVICE_ROLE`, `PIPELINE_MODE`), daftar file konfigurasi di `db/`, serta pemetaan direktori. |
 | [API.md](./API.md) | Katalog endpoint HTTP Elysia (`src/server.ts`), payload umum, dan catatan autentikasi/sinkronisasi. |
 | [PARSER.md](./PARSER.md) | Daftar parser per peralatan/protokol, format data, field keluaran utama, dan mekanisme registrasi parser. |
-| [PENGUJIAN.md](./PENGUJIAN.md) | Panduan menjalankan unit test, struktur `tests/unit/`, matriks cakupan fitur, dan batasan pengujian offline. |
+| [PENGUJIAN.md](./PENGUJIAN.md) | Panduan ringkas menjalankan unit test, struktur `tests/unit/`, matriks cakupan fitur, dan batasan pengujian offline. |
+| [DOKUMENTASI_UNIT_TEST.md](./DOKUMENTASI_UNIT_TEST.md) | **Dokumentasi unit test lengkap**: ringkasan hasil, daftar seluruh 106 test case per file, mock/isolasi, cara menambah test, dan batasan. |
 | [ADS-B-SURABAYA-FIX.md](./ADS-B-SURABAYA-FIX.md) | Analisis akar masalah, patch, contoh hex/decode, payload before/after, test, dan langkah deploy perbaikan ADS-B Surabaya CAT021. |
 | [DOKUMENTASI_LENGKAP.md](./DOKUMENTASI_LENGKAP.md) | Dokumen gabungan siap baca yang memuat ringkasan semua fitur + seluruh gambar diagram. |
 | [index.html](./index.html) | Halaman dokumentasi mandiri (buka langsung di browser) dengan diagram dan navigasi. |
 | [Dokumentasi-Monitoring-ARIFIN.docx](./Dokumentasi-Monitoring-ARIFIN.docx) | Versi dokumen Word dengan gambar diagram tertanam (`docs/images/*.png`). |
+| [Dokumentasi-Unit-Test-Monitoring-ARIFIN.docx](./Dokumentasi-Unit-Test-Monitoring-ARIFIN.docx) | Dokumen Word khusus unit test: ringkasan eksekusi, 106 test case per file, cakupan fitur, mock/isolasi, dan panduan verifikasi. |
 
 ### Daftar Gambar
 
@@ -30,16 +32,6 @@ pengujian unit untuk aplikasi Monitoring ARIFIN (versi 1.2.1).
 | Aturan penentuan status | `images/status-keputusan.svg` | `images/status-keputusan.png` |
 | Topologi pesan EMS | `images/topologi-pesan.svg` | `images/topologi-pesan.png` |
 | Cakupan unit test | `images/cakupan-test.svg` | `images/cakupan-test.png` |
-
-## Daftar Dokumen
-
-| File | Isi |
-| --- | --- |
-| [FITUR.md](./FITUR.md) | Inventaris seluruh fitur aktif: dashboard, konfigurasi, sinkronisasi pusat-cabang, audit switch/server, activity log, network tools, parser multi-protokol, EMS/Solace, scheduler, penyimpanan, dan keamanan. |
-| [ARSITEKTUR.md](./ARSITEKTUR.md) | Struktur komponen, alur data, role runtime (`SERVICE_ROLE`, `PIPELINE_MODE`), daftar file konfigurasi di `db/`, serta pemetaan direktori. |
-| [API.md](./API.md) | Katalog endpoint HTTP Elysia (`src/server.ts`), payload umum, dan catatan autentikasi/sinkronisasi. |
-| [PARSER.md](./PARSER.md) | Daftar parser per peralatan/protokol, format data, field keluaran utama, dan mekanisme registrasi parser. |
-| [PENGUJIAN.md](./PENGUJIAN.md) | Panduan menjalankan unit test, struktur `tests/unit/`, matriks cakupan fitur, dan batasan pengujian offline. |
 
 ## Menjalankan Unit Test
 
