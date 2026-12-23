@@ -236,11 +236,6 @@
               <label for="dataSourceUdpPort">TCP Port</label>
               <input type="number" id="dataSourceUdpPort" placeholder="e.g., 950 atau 38317">
             </div>
-            <div id="dataSourceIfaceGroup" style="margin-top: 10px;">
-              <label for="dataSourceNetworkInterface">Network Interface (Port Mirror / Sniffer)</label>
-              <input type="text" id="dataSourceNetworkInterface" placeholder="e.g., Ethernet 3 atau 5 (Kosongkan untuk otomatis)">
-              <small style="color: #64748b; font-size: 11px;">Pilih interface capture (misal: Ethernet 2, Ethernet 3, Ethernet 4, atau nomor 1-10).</small>
-            </div>
 
             <!-- SNMP Extra Fields — shown only when template = snmp_* -->
             <div id="snmpExtraFields"
@@ -493,6 +488,16 @@
                   <input type="number" step="any" id="asterixLon" placeholder="Contoh: 112.7874 (Kosong = default bandara)"
                     style="width:100%; box-sizing:border-box;">
                 </div>
+              </div>
+              <div id="asterixAdsbEditionGroup" style="margin-top:10px; display:none;">
+                <label style="font-size:10px; color:#a0b4c4; margin-bottom:4px; display:block;">Versi / Edisi CAT021 (ADS-B)</label>
+                <select id="asterixCat021Edition" style="width:100%; box-sizing:border-box;">
+                  <option value="auto">Auto — deteksi otomatis (disarankan)</option>
+                  <option value="0.23">Edisi 0.23 — legacy (tanpa I021/131)</option>
+                  <option value="0.26">Edisi 0.26 — legacy (I021/131 signal amplitude)</option>
+                  <option value="2.1">Edisi 2.1 — modern (I021/131 posisi high-res)</option>
+                </select>
+                <div style="font-size:9px; color:#7a9ab5; margin-top:4px;">Pilih manual jika sinyal ADS-B dari perangkat tertentu sering salah terbaca pada mode auto. Data output akan memuat <code>cat021_edition</code> dan <code>cat021_edition_version</code>.</div>
               </div>
               <div style="font-size:9px; color:#7a9ab5; margin-top:4px;">* Jika Latitude/Longitude dikosongkan, koordinat akan otomatis menggunakan koordinat bandara aktif.</div>
             </div>

@@ -25,7 +25,7 @@ hex + divisor), `checkAlarms` (lt/gt/eq/ne/lte/gte), `getStatus`, dan
 | ID / Tipe | File | Protokol & Peralatan | Catatan Utama |
 | --- | --- | --- | --- |
 | `asterix_radar` | `asterix_radar.js` | ASTERIX CAT048 radar MSSR (UDP multicast) | Target detail multi-record, `I048/200` speed/heading, `I048/130` compound, `I048/250`, `I048/161`, `I048/042`, `I048/170`; ID sintetis `TRK-<track>`/`SQ-<squawk>-<range>`; retensi 30 detik; integrasi Radar RASS. |
-| `asterix_adsb` | `asterix_adsb.js` | ASTERIX CAT021 ADS-B (UDP multicast) | Dual edition (0.23/0.26 & 2.1), ICAO/callsign/posisi/altitude/speed/heading/squawk, validasi koordinat Indonesia (lat -20..15, lon 85..155), retensi 30 detik. |
+| `asterix_adsb` | `asterix_adsb.js` | ASTERIX CAT021 ADS-B (UDP multicast) | 3 versi (`0.23`, `0.26`, `2.1`) + mode `auto`, dipilih per source via `cat021_edition`; ICAO/callsign/posisi/altitude/speed/heading/squawk, validasi koordinat Indonesia (lat -20..15, lon 85..155), retensi 30 detik. |
 | `asterix` | `asterix.js`, `asterix_parser.js` | Parser ASTERIX generik CAT10/CAT21 | `parseAsterix`, `parseRecord`, helper ICAO/callsign/altitude. |
 | `ils_llz_thales421` | `ils_llz_thales421.js` | ILS Localizer Thales 421 (Moxa TCP) | Frame `0x11 0x8D`, layout `0x0C` & legacy, Executive/Standby MON1/MON2, frame terpotong ditahan, mode PASSIVE/ACTIVE polling Standby, heartbeat, alarm gabungan, penanda stale. |
 | `ils_gp_thales421` | `ils_gp_thales421.js` | ILS Glide Path Thales 421 (Moxa TCP) | Klasifikasi Executive/Standby berbasis RF/DDM, mirror MON2, PSU subtype `0x1A`, GP Angle, frequency, heartbeat, stale. |

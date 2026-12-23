@@ -73,9 +73,18 @@ for (const [name, ids] of Object.entries(ADSB_SAC_SIC)) {
     SIC_TO_STATION[ids.sic] = name;
 }
 
-// Urutan item FSPEC CAT021 Edisi 0.23 / 0.26 (legacy stream Papua).
-// Catatan: 130 di sini dibaca 6 byte dan 131 8 byte (kompatibel dengan stream
-// legacy yang sudah berjalan di cabang Papua).
+// ── CAT021 Edition / UAP Profiles ────────────────────────────────────────────
+// 3 versi yang didukung:
+//   0.23 : legacy Papua — I021/130 posisi 6 byte; I021/131 tidak ada.
+//   0.26 : legacy Papua — I021/130 posisi 6 byte; I021/131 signal amplitude 1 byte.
+//   2.1  : standar modern — I021/130 posisi 6 byte, I021/131 posisi high-res 8 byte.
+const CAT021_ITEMS_ED023 = [
+    ['010', '040', '030', '130', '080', '140', '090'],
+    ['210', '230', '145', '150', '151', '152', '155'],
+    ['157', '160', '165', '170', '095', '032', '200'],
+    ['020', '220', '146', '148', '110', '070', null]
+];
+
 const CAT021_ITEMS_ED026 = [
     ['010', '040', '030', '130', '080', '140', '090'],
     ['210', '230', '145', '150', '151', '152', '155'],
@@ -83,8 +92,6 @@ const CAT021_ITEMS_ED026 = [
     ['020', '220', '146', '148', '110', '070', '131']
 ];
 
-// Urutan item FSPEC CAT021 Edisi 2.1 (standar terbaru, dipakai feed modern
-// termasuk ADS-B Surabaya/WARR).
 const CAT021_ITEMS_ED21 = [
     ['010', '040', '161', '015', '071', '130', '131'],
     ['072', '150', '151', '080', '073', '074', '075'],
@@ -93,6 +100,77 @@ const CAT021_ITEMS_ED21 = [
     ['170', '020', '220', '146', '148', '110', '016'],
     ['008', '271', '132', '250', '260', '400', '295']
 ];
+
+const CAT021_EDITION_ALIASES = {
+    'auto': 'auto',
+    '0.23': '0.23', '023': '0.23', 'ed023': '0.23', 'ed23': '0.23', 'v0.23': '0.23',
+    '0.26': '0.26', '026': '0.26', 'ed026': '0.26', 'ed26': '0.26', 'v0.26': '0.26',
+    '2.1': '2.1', '21': '2.1', 'ed21': '2.1', 'v2.1': '2.1'
+};
+
+function normalizeCat021Edition(value) {
+    if (value === undefined || value === null) return 'auto';
+    const key = String(value).trim().toLowerCase();
+    if (!key) return 'auto';
+    return CAT021_EDITION_ALIASES[key] || 'auto';
+}
+
+const CAT021_EDITION_PROFILES = {
+    '0.23': {
+        key: '0.23',
+        tag: 'ed023',
+        version: '0.23',
+        itemMap: CAT021_ITEMS_ED023,
+        legacy: true,
+        position131: false,
+        amplitude131: false
+    },
+    '0.26': {
+        key: '0.26',
+        tag: 'ed026',
+        version: '0.26',
+        itemMap: CAT021_ITEMS_ED026,
+        legacy: true,
+        position131: false,
+        amplitude131: true
+    },
+    '2.1': {
+        key: '2.1',
+        tag: 'ed21',
+        version: '2.1',
+        itemMap: CAT021_ITEMS_ED21,
+        legacy: false,
+        position131: true,
+        amplitude131: false
+    },
+    // Fallback kompatibilitas untuk stream lama yang (non-standar) mengirim
+    // I021/131 posisi 8 byte pada UAP legacy. Hanya dipakai mode auto.
+    '0.26-compat': {
+        key: '0.26',
+        tag: 'ed026',
+        version: '0.26',
+        itemMap: CAT021_ITEMS_ED026,
+        legacy: true,
+        position131: true,
+        amplitude131: false,
+        compat: true
+    }
+};
+
+function getEditionProfile(editionOrKey) {
+    const key = normalizeCat021Edition(editionOrKey);
+    return CAT021_EDITION_PROFILES[key] || CAT021_EDITION_PROFILES['0.26'];
+}
+
+function resolveEditionProfile(editionOrProfile, itemMapOverride = null) {
+    if (editionOrProfile && typeof editionOrProfile === 'object' && editionOrProfile.itemMap) {
+        return itemMapOverride ? { ...editionOrProfile, itemMap: itemMapOverride } : editionOrProfile;
+    }
+    const normalized = normalizeCat021Edition(editionOrProfile);
+    const key = normalized === 'auto' ? '0.26' : normalized;
+    const profile = getEditionProfile(key);
+    return itemMapOverride ? { ...profile, itemMap: itemMapOverride } : profile;
+}
 
 function resolveAdsbStation(...values) {
     const rawList = values.flat().filter(v => v !== undefined && v !== null && String(v).trim() !== '');
@@ -224,6 +302,8 @@ function isValidIndonesiaCoord(lat, lon) {
 
 // ── CAT021 Decoder (Position, velocity, identity) ────────────────────────────
 function parseCat021Record(data, offset, totalLength, stationLat, stationLon, itemMap = CAT021_ITEMS_ED026, edition = 'ed026') {
+    const profile = resolveEditionProfile(edition, itemMap || null);
+    const activeItemMap = profile.itemMap;
     const recordStart = offset;
     const fspec = [];
     while (offset < totalLength) {
@@ -236,7 +316,7 @@ function parseCat021Record(data, offset, totalLength, stationLat, stationLon, it
 
     const items = [];
     fspec.forEach((byte, byteIndex) => {
-        const names = itemMap[byteIndex] || [];
+        const names = activeItemMap[byteIndex] || [];
         names.forEach((name, bitIndex) => {
             if (byte & (0x80 >> bitIndex)) items.push(name);
         });
@@ -296,8 +376,8 @@ function parseCat021Record(data, offset, totalLength, stationLat, stationLon, it
                     offset += 2;
                     break;
                 case '040': {
-                    if (edition === 'ed026') {
-                        // Edisi 0.26: Target Report Descriptor = 2 octet fixed.
+                    if (profile.legacy) {
+                        // Edisi 0.23/0.26: Target Report Descriptor = 2 octet fixed.
                         if (!requireBytes(2)) break;
                         offset += 2;
                     } else {
@@ -356,17 +436,27 @@ function parseCat021Record(data, offset, totalLength, stationLat, stationLon, it
                     offset += 6;
                     break;
                 case '131':
-                    // Edisi 2.1: posisi resolusi tinggi 8 byte (2 x int32 signed).
-                    // Stream legacy juga memakai layout 8 byte ini.
-                    if (!requireBytes(8)) break;
-                    {
-                        const latRaw = data.readInt32BE(offset);
-                        const lonRaw = data.readInt32BE(offset + 4);
-                        target.lat = Number((latRaw * 180 / 1073741824).toFixed(6));
-                        target.lon = Number((lonRaw * 180 / 1073741824).toFixed(6));
-                        coordSource = '131';
+                    if (profile.position131) {
+                        // Edisi 2.1: posisi resolusi tinggi 8 byte (2 x int32 signed).
+                        if (!requireBytes(8)) break;
+                        {
+                            const latRaw = data.readInt32BE(offset);
+                            const lonRaw = data.readInt32BE(offset + 4);
+                            target.lat = Number((latRaw * 180 / 1073741824).toFixed(6));
+                            target.lon = Number((lonRaw * 180 / 1073741824).toFixed(6));
+                            coordSource = '131';
+                        }
+                        offset += 8;
+                    } else if (profile.amplitude131) {
+                        // Edisi 0.26: I021/131 adalah Signal Amplitude (1 byte).
+                        if (!requireBytes(1)) break;
+                        target.signal_amplitude = data.readInt8(offset);
+                        offset += 1;
+                    } else {
+                        // Edisi 0.23 tidak memiliki I021/131 pada UAP.
+                        pendingUnknownItem = '131';
+                        offset = totalLength;
                     }
-                    offset += 8;
                     break;
                 case '080':
                     if (!requireBytes(3)) break;
@@ -383,9 +473,9 @@ function parseCat021Record(data, offset, totalLength, stationLat, stationLon, it
                     offset += 2;
                     break;
                 case '090':
-                    // Edisi 0.26: Figure of Merit = 2 byte fixed.
+                    // Edisi 0.23/0.26: Figure of Merit = 2 byte fixed.
                     // Edisi 2.1: Quality Indicators = extended/variable (bit FX).
-                    if (edition === 'ed026') {
+                    if (profile.legacy) {
                         if (!requireBytes(2)) break;
                         offset += 2;
                     } else {
@@ -455,14 +545,15 @@ function parseCat021Record(data, offset, totalLength, stationLat, stationLon, it
                     offset += 4;
                     break;
                 case '165':
-                    if (edition === 'ed026') {
-                        // Edisi 0.26: Extended (minimal 1 byte, lanjut jika FX=1)
+                    if (profile.legacy) {
+                        // Edisi 0.23/0.26: Extended (minimal 1 byte, lanjut jika FX=1, maks 2 extent)
                         if (!requireBytes(1)) break;
                         let ext = (data[offset++] & 0x01) !== 0;
                         let guard = 0;
-                        while (ext && offset < totalLength && guard++ < 4) {
+                        while (ext && offset < totalLength && guard++ < 1) {
                             ext = (data[offset++] & 0x01) !== 0;
                         }
+                        if (ext) truncated = true;
                     } else {
                         if (!requireBytes(2)) break;
                         offset += 2;
@@ -629,7 +720,13 @@ function parseCat021Record(data, offset, totalLength, stationLat, stationLon, it
     };
 }
 
-function decodeCat021WithMap(data, totalLength, stationLat, stationLon, itemMap, edition) {
+function decodeCat021WithMap(data, totalLength, stationLat, stationLon, itemMapOrProfile, editionOrProfile) {
+    let profile;
+    if (itemMapOrProfile && typeof itemMapOrProfile === 'object' && !Array.isArray(itemMapOrProfile)) {
+        profile = itemMapOrProfile;
+    } else {
+        profile = resolveEditionProfile(editionOrProfile, itemMapOrProfile || null);
+    }
     const targets = [];
     const nullTargets = [];
     const invalidTargets = [];
@@ -642,7 +739,7 @@ function decodeCat021WithMap(data, totalLength, stationLat, stationLon, itemMap,
     let offset = 3;
 
     while (offset < totalLength) {
-        const parsed = parseCat021Record(data, offset, totalLength, stationLat, stationLon, itemMap, edition);
+        const parsed = parseCat021Record(data, offset, totalLength, stationLat, stationLon, profile.itemMap, profile);
         if (!parsed) break;
         records++;
 
@@ -707,7 +804,9 @@ function decodeCat021WithMap(data, totalLength, stationLat, stationLon, itemMap,
         nullCoordCount,
         records,
         unknownItems,
-        edition,
+        edition: profile.tag,
+        editionVersion: profile.version,
+        editionProfile: profile.compat ? 'legacy-compat' : 'standard',
         consumedLength: offset,
         totalLength
     };
@@ -735,7 +834,7 @@ function scoreDecodeResult(res) {
         - (res.unknownItems.length * 500);
 }
 
-function decodeCat021(data, stationLat = null, stationLon = null) {
+function decodeCat021(data, stationLat = null, stationLon = null, requestedEdition = 'auto') {
     try {
         if (!data || data.length < 4) return null;
         if (data[0] !== 21) return null; // Hanya proses ASTERIX CAT 021
@@ -743,19 +842,40 @@ function decodeCat021(data, stationLat = null, stationLon = null) {
         const totalLength = (data[1] << 8) | data[2];
         if (data.length < totalLength || totalLength < 4) return null;
 
-        // Decode dengan kedua kandidat edisi, lalu pilih hasil dengan skor terbaik.
-        // Ini mencegah paket Edisi 2.1 salah dibaca sebagai map legacy (dan sebaliknya)
-        // yang menyebabkan koordinat palsu / lat-lon null.
-        const res026 = decodeCat021WithMap(data, totalLength, stationLat, stationLon, CAT021_ITEMS_ED026, 'ed026');
-        const res21 = decodeCat021WithMap(data, totalLength, stationLat, stationLon, CAT021_ITEMS_ED21, 'ed21');
+        const requested = normalizeCat021Edition(requestedEdition);
 
-        const score026 = scoreDecodeResult(res026);
-        const score21 = scoreDecodeResult(res21);
-        if (score21 > score026) return res21;
-        if (score026 > score21) return res026;
-        // Seri: pilih yang tidak menghasilkan unknown item; jika tetap seri pakai legacy
-        if (res21.unknownItems.length < res026.unknownItems.length) return res21;
-        return res026;
+        // Mode eksplisit: hanya decode dengan versi yang dipilih sumber.
+        if (requested !== 'auto') {
+            return decodeCat021WithMap(
+                data,
+                totalLength,
+                stationLat,
+                stationLon,
+                getEditionProfile(requested)
+            );
+        }
+
+        // Mode auto: coba seluruh kandidat edisi lalu pilih skor terbaik.
+        // 0.26-compat adalah fallback stream lama non-standar.
+        const candidateKeys = ['0.26', '0.23', '2.1', '0.26-compat'];
+        let best = null;
+        let bestScore = -Infinity;
+        for (const key of candidateKeys) {
+            const res = decodeCat021WithMap(
+                data,
+                totalLength,
+                stationLat,
+                stationLon,
+                CAT021_EDITION_PROFILES[key]
+            );
+            const score = scoreDecodeResult(res);
+            const fewerUnknown = best && res.unknownItems.length < best.unknownItems.length;
+            if (!best || score > bestScore || (score === bestScore && fewerUnknown)) {
+                best = res;
+                bestScore = score;
+            }
+        }
+        return best;
     } catch (e) {
         return null;
     }
@@ -800,6 +920,23 @@ class AsterixAdsbParser extends BaseParser {
         this._timeout = parseInt(opts.timeout_ms) || TIMEOUT_MS;
         this._retentionMs = parseInt(process.env.ADSB_TARGET_RETENTION_MS) || DEFAULT_TARGET_RETENTION_MS;
 
+        const parserCfg = (opts.parser_config && typeof opts.parser_config === 'object') ? opts.parser_config : {};
+        const rawEdition = opts.cat021_edition
+            ?? opts.cat021Edition
+            ?? opts.asterix_version
+            ?? opts.cat021_version
+            ?? parserCfg.cat021_edition
+            ?? parserCfg.cat021Edition
+            ?? parserCfg.asterix_version
+            ?? parserCfg.version
+            ?? process.env.ADSB_CAT021_EDITION
+            ?? 'auto';
+        this._cat021Edition = normalizeCat021Edition(rawEdition);
+        const rawEditionLower = String(rawEdition || '').trim().toLowerCase();
+        if (rawEditionLower && rawEditionLower !== 'auto' && this._cat021Edition === 'auto') {
+            console.warn(`[ASTERIX] source=${this._name} cat021_edition tidak dikenal: "${rawEdition}" — memakai mode auto`);
+        }
+
         const defaults = resolvedStation || { sac: 0, sic: 0 };
         this._sac = parseInt(opts.sac) || defaults.sac;
         this._sic = parseInt(opts.sic) || defaults.sic;
@@ -838,7 +975,12 @@ class AsterixAdsbParser extends BaseParser {
     parse(rawData) {
         if (!rawData || rawData.length === 0) return null;
 
-        const decoded = decodeCat021(rawData, this._refLat || this._lat, this._refLon || this._lon);
+        const decoded = decodeCat021(
+            rawData,
+            this._refLat || this._lat,
+            this._refLon || this._lon,
+            this._cat021Edition
+        );
         if (!decoded) return null;
 
         // Filter: hanya proses kalau SAC/SIC cocok dengan station ini.
@@ -928,7 +1070,7 @@ class AsterixAdsbParser extends BaseParser {
         } : null;
 
         const invalidTotal = decoded.invalidCoordCount || 0;
-        console.log(`[ASTERIX] source=${this._name} cat=021 edition=${decoded.edition} records=${decoded.records} targets=${snapshotTargets.length} valid_coord=${decoded.targets.length} invalid_coord=${invalidTotal} null_coord=${decoded.nullCoordCount || 0} with_heading=${withHdg} with_speed=${withSpd} sample=${JSON.stringify(sample)}`);
+        console.log(`[ASTERIX] source=${this._name} cat=021 edition=${decoded.edition} version=${decoded.editionVersion || '—'} mode=${this._cat021Edition} records=${decoded.records} targets=${snapshotTargets.length} valid_coord=${decoded.targets.length} invalid_coord=${invalidTotal} null_coord=${decoded.nullCoordCount || 0} with_heading=${withHdg} with_speed=${withSpd} sample=${JSON.stringify(sample)}`);
 
         if (invalidTotal > 0) {
             // Log detail invalid target (reason + hex) — batasi 5 contoh per scan
@@ -960,6 +1102,9 @@ class AsterixAdsbParser extends BaseParser {
             data_source:     'asterix_cat021',
             source_type:     'adsb',
             cat021_edition:  decoded.edition,
+            cat021_edition_version: decoded.editionVersion || null,
+            cat021_edition_mode: this._cat021Edition,
+            cat021_edition_profile: decoded.editionProfile || 'standard',
             target_count:    snapshotTargets.length,
             targets:         snapshotTargets,
             targets_detail:  snapshotTargets,
@@ -999,6 +1144,9 @@ class AsterixAdsbParser extends BaseParser {
                 last_cat021:     this._lastData ? this._lastData.last_cat021 : '—',
                 data_source:     'asterix_cat021',
                 cat021_edition:  this._lastData ? this._lastData.cat021_edition : null,
+                cat021_edition_version: this._lastData ? this._lastData.cat021_edition_version : null,
+                cat021_edition_mode: this._cat021Edition,
+                cat021_edition_profile: this._lastData ? this._lastData.cat021_edition_profile : null,
                 invalid_coord:   this._lastData ? this._lastData.invalid_coord : 0,
                 null_coord:      this._lastData ? this._lastData.null_coord : 0,
             },
@@ -1041,6 +1189,10 @@ module.exports._internal = {
     classifyTargetPosition,
     resolveAdsbStation,
     scoreDecodeResult,
+    CAT021_ITEMS_ED023,
     CAT021_ITEMS_ED026,
     CAT021_ITEMS_ED21,
+    CAT021_EDITION_PROFILES,
+    normalizeCat021Edition,
+    getEditionProfile,
 };

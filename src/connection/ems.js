@@ -274,6 +274,24 @@ function normalizeSiteId(siteId) {
         .replace(/[^A-Z0-9_-]/g, '_');
 }
 
+let cachedDefaultAppVersion = null;
+function getDefaultAppVersion() {
+    if (cachedDefaultAppVersion) return cachedDefaultAppVersion;
+    try {
+        const pkgPath = path.resolve(__dirname, '../../package.json');
+        if (fs.existsSync(pkgPath)) {
+            const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+            if (pkg && pkg.version) {
+                cachedDefaultAppVersion = String(pkg.version).startsWith('v')
+                    ? String(pkg.version)
+                    : `v${pkg.version}`;
+                return cachedDefaultAppVersion;
+            }
+        }
+    } catch (_) {}
+    return null;
+}
+
 function buildMessageEnvelope(messagePattern, messageName, payload = {}, options = {}) {
     const envelope = {
         header: {
@@ -284,8 +302,9 @@ function buildMessageEnvelope(messagePattern, messageName, payload = {}, options
         body: payload
     };
 
-    if (options.appVersion || options.app_version) {
-        envelope.header.APP_VERSION = options.appVersion || options.app_version;
+    const appVersion = options.appVersion || options.app_version || process.env.APP_VERSION || getDefaultAppVersion();
+    if (appVersion) {
+        envelope.header.APP_VERSION = appVersion;
     }
 
     return envelope;
@@ -471,6 +490,7 @@ module.exports = {
     produceInternalMessage,
     resolveQueue,
     buildMessageEnvelope,
+    getDefaultAppVersion,
     getQueueByCategory,
     getCategoryCode,
     normalizeSiteId,

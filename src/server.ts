@@ -793,6 +793,8 @@ const app = new Elysia()
 
     .get('/health', async () => {
         const { isEmsEnabled } = require('./connection/ems');
+        const { getVersionInfo } = require('./utils/app_version');
+        const versionInfo = getVersionInfo();
         const queue = await getRawQueueStats();
         const memory = process.memoryUsage();
         const uptimeMs = Date.now() - SERVICE_STARTED_AT;
@@ -800,6 +802,10 @@ const app = new Elysia()
 
         return {
             status: queueNearLimit ? 'degraded' : 'ok',
+            appVersion: versionInfo.app_version,
+            app_version: versionInfo.app_version,
+            app_version_number: versionInfo.app_version_number,
+            version_changes: versionInfo.version_changes,
             runtime: 'Bun',
             framework: 'Elysia',
             serviceRole: SERVICE_ROLE,

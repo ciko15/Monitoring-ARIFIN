@@ -1,4 +1,5 @@
 const db = require('../../db/database');
+const { getVersionInfo } = require('./app_version');
 
 // Configure this URL depending on where TOC is running
 const TOC_API_URL = process.env.TOC_API_URL || 'http://localhost:3000/api/sync/config';
@@ -35,9 +36,14 @@ async function pushSyncToTOC() {
        }
     }
 
+    const versionInfo = getVersionInfo();
     const payload = {
       branchId,
       branchInfo,
+      app_version: versionInfo.app_version,
+      app_version_number: versionInfo.app_version_number,
+      version_changes: versionInfo.version_changes,
+      version_history: versionInfo.version_history,
       equipment: equipmentData,
       limitations: limitConfigs,
       parsing_configs: parseConfigs

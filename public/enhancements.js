@@ -3011,6 +3011,8 @@
                     ['Multicast Port', data.multicast_port || '—', '#5a8aaa'],
                     ['Target Count', data.target_count || '0', '#00d4ff'],
                     ['Target List (ICAO)', data.targets_list || '—', '#e8f4ff'],
+                    ['Versi CAT021', data.cat021_edition_version ? `Edisi ${data.cat021_edition_version}${data.cat021_edition_profile === 'legacy-compat' ? ' (legacy-compat)' : ''}` : (data.cat021_edition || '—'), '#e8f4ff'],
+                    ['Mode Versi', data.cat021_edition_mode || 'auto', '#5a8aaa'],
                     ['Last CAT021', data.last_cat021 || '—', '#5a8aaa'],
                     ['Koordinat', data.lat && data.lon ? `${data.lat}, ${data.lon}` : '—', '#5a8aaa'],
                     ['Data Source', data.data_source || '—', '#3a6a8a'],

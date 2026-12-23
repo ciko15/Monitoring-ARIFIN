@@ -3,6 +3,23 @@
 Semua perubahan penting pada aplikasi cabang dicatat di sini.
 Format versi mengikuti SemVer: `major.minor.patch`.
 
+## v1.3.0 — 2026-12-24
+
+### EMS / Pusat — ID Parser & Informasi Versi Cabang
+
+- **Perbaikan `parsing_id` telemetry ke EMS (`src/services/queued_data_processor.js`, `src/services/equipment.js`, `src/services/message_bus.js`)**: jalur split pipeline (`collector → RawEventQueue → processor`) kini menyertakan `parsing_id`/`source_parsing_id` pada event `raw` maupun `parsed`; `saveToLogs` dan `publishEquipmentTelemetry` fallback ke `connectionType` bila ID parser belum ada. Payload `equipment.telemetry.received` selalu membawa `source_parsing_id`, `parsing_id`, dan `data._parsing_id` agar popup enhancement di pusat tidak salah memilih parser.
+- **Informasi versi cabang ke pusat (`src/utils/app_version.js`, `src/services/heartbeat.js`, `src/connection/ems.js`, `src/utils/syncTOC.ts`, `src/server.ts`)**: heartbeat cabang mengirim `app_version`, `app_version_number`, `version_changes`, dan `version_history`; envelope semua pesan EMS otomatis membawa header `APP_VERSION`; payload sinkronisasi TOC, configuration snapshot, dan `/health` juga menyertakan versi aplikasi.
+
+### ASTERIX CAT021 ADS-B — Pemilihan Versi per Source
+
+- **Tiga versi CAT021 + mode auto (`src/parsers/asterix_adsb.js`, `src/services/network_listener.js`, `public/app.js`, `public/index.html`, `public/enhancements.js`)**: opsi `cat021_edition` per source (`auto`, `0.23`, `0.26`, `2.1`). Decoder membedakan `I021/131` Edisi `0.23` (tidak ada), `0.26` (signal amplitude 1 byte), dan `2.1` (posisi high-res 8 byte), termasuk perbedaan `I021/040`, `I021/090`, dan `I021/165`. Output data memuat `cat021_edition`, `cat021_edition_version`, `cat021_edition_mode`, `cat021_edition_profile`; popup detail ADS-B menampilkan versi terpilih/terdeteksi.
+- **Validasi koordinat & retensi target (`src/parsers/asterix_adsb.js`)**: validasi koordinat wilayah Indonesia (`lat` -20..15, `lon` 85..155), tolak target invalid/null beserta alasan + hex, serta retensi snapshot target 30 detik dengan `last_seen` diperbarui.
+
+### Data Source — Perubahan UI
+
+- **Field Network Interface (Port Mirror / Sniffer) dihapus (`public/index.html`, `public/app.js`, `src/services/network_listener.js`)**: parser ILS Mophien memakai deteksi interface otomatis (subnet IP perangkat → default route → NIC aktif); `network_interface` di backend tetap kompatibel sebagai manual override opsional untuk konfigurasi lama.
+- **Modal Data Source diperlebar (`public/style.css`)**: `max-width: 820px`, lebar `94vw`, tinggi body `82vh`, dan `96vw` pada layar mobile agar form konfigurasi parser lebih lega.
+
 ## v1.2.1 — 2026-12-21
 
 ### ASTERIX CAT048 / CAT021 & Interval Surveillance EMS

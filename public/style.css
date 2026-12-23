@@ -1991,6 +1991,22 @@ tbody tr:hover {
   z-index: 11000;
 }
 
+#dataSourceOverlayModal .modal-container {
+  max-width: 820px;
+  width: 94vw;
+}
+
+#dataSourceOverlayModal .modal-body {
+  max-height: 82vh;
+}
+
+@media (max-width: 768px) {
+  #dataSourceOverlayModal .modal-container {
+    max-width: 96vw;
+    width: 96vw;
+  }
+}
+
 .modal-container {
   background: var(--bg-card);
   border: 1px solid var(--border-color);

@@ -121,6 +121,10 @@ class QueuedDataProcessor {
         const logData = {
             ...(parsedResult.success ? parsedResult : { data: { raw: rawData.toString('hex') } }),
             source: source.name,
+            source_id: source.id,
+            source_name: source.name,
+            source_parsing_id: source.parsing_id,
+            parsing_id: source.parsing_id,
             _ip: source.ip_address || 'unknown'
         };
 
@@ -134,9 +138,17 @@ class QueuedDataProcessor {
 
     async processParsedEvent(event) {
         const { source, parsedData, connectionType, status } = event;
+        const dataWithSource = {
+            ...(parsedData || {}),
+            source: parsedData?.source || source.name,
+            source_id: parsedData?.source_id || source.id,
+            source_name: parsedData?.source_name || source.name,
+            source_parsing_id: parsedData?.source_parsing_id || source.parsing_id,
+            parsing_id: parsedData?.parsing_id || source.parsing_id
+        };
         await this.equipmentService.saveToLogs(
             source.equipt_id,
-            parsedData,
+            dataWithSource,
             connectionType || source.parsing_id || 'raw',
             status || 'Normal'
         );

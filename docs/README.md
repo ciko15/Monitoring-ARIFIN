@@ -1,7 +1,7 @@
 # Dokumentasi Monitoring ARIFIN
 
 Direktori `docs/` berisi dokumentasi fitur, arsitektur, API, parser, dan panduan
-pengujian unit untuk aplikasi Monitoring ARIFIN (versi 1.2.1).
+pengujian unit untuk aplikasi Monitoring ARIFIN (versi 1.3.0).
 
 ![Arsitektur Monitoring ARIFIN](images/arsitektur-overview.svg)
 
@@ -61,6 +61,12 @@ dengan stub/mock di dalam test.
 
 Perubahan terbaru (lihat `CHANGELOG.md`):
 
+- **v1.3.0** — perbaikan `parsing_id` telemetry EMS di split pipeline & fallback
+  parser ID, informasi versi cabang (`app_version`, `version_changes`,
+  `version_history`) ke pusat via heartbeat/EMS/TOC, pemilihan versi CAT021
+  ADS-B (`0.23`, `0.26`, `2.1`, `auto`) per source, penghapusan field Network
+  Interface dari form Data Source (auto-detect interface), dan modal Data Source
+  diperlebar.
 - **v1.2.1** — perbaikan ASTERIX CAT048/021 (compound `I048/130`, validasi
   koordinat, retensi 30 detik) dan interval EMS surveillance 1 detik.
 - **v1.2.0** — auto-reconnect EMS Solace, perbaikan kehilangan data ILS

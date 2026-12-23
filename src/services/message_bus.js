@@ -60,7 +60,11 @@ async function publishEquipmentTelemetry(datalog, equipment = {}, options = {}) 
 
     if (lastSent && !options.bypassThrottle && !isStatusTransition) {
         const timeSinceLastSent = now - lastSent.time;
-        const parsingId = datalog.source_parsing_id || datalog.parsing_id || (datalog.data && datalog.data._parsing_id) || '';
+        const parsingId = datalog.source_parsing_id
+            || datalog.parsing_id
+            || (datalog.data && datalog.data._parsing_id)
+            || (datalog.connection_type && datalog.connection_type !== 'system' ? datalog.connection_type : '')
+            || '';
         const isAsterix = parsingId === 'asterix_radar' || parsingId === 'asterix_adsb';
         let hardLimitMs = isAsterix ? 1000 : HARD_THROTTLE_INTERVAL_MS;
         let maxThrottleMs = THROTTLE_INTERVAL_MS;
@@ -92,7 +96,11 @@ async function publishEquipmentTelemetry(datalog, equipment = {}, options = {}) 
     });
     const airportCode = await getAirportCode();
     
-    const parsingId = datalog.source_parsing_id || datalog.parsing_id || (datalog.data && datalog.data._parsing_id) || '';
+    const parsingId = datalog.source_parsing_id
+        || datalog.parsing_id
+        || (datalog.data && datalog.data._parsing_id)
+        || (datalog.connection_type && datalog.connection_type !== 'system' ? datalog.connection_type : '')
+        || '';
     const isDead = String(datalog.status || '').toLowerCase() === 'disconnect' || String(datalog.status || '').toLowerCase() === 'offline' || String(datalog.status || '').toLowerCase() === 'error';
     const finalData = {
         ...(datalog.data || {}),
@@ -283,6 +291,8 @@ async function buildEquipmentSnapshot(equipmentId) {
 }
 
 async function buildConfigurationSnapshot() {
+    const { getVersionInfo } = require('../utils/app_version');
+    const versionInfo = getVersionInfo();
     const [branchProfile, airport, equipmentResult, sources, parsers, limitations] = await Promise.all([
         db.readBranchProfile(),
         db.readAirportConfig(),
@@ -294,6 +304,10 @@ async function buildConfigurationSnapshot() {
 
     return {
         snapshot_at: new Date().toISOString(),
+        app_version: versionInfo.app_version,
+        app_version_number: versionInfo.app_version_number,
+        version_changes: versionInfo.version_changes,
+        version_history: versionInfo.version_history,
         branch_profile: branchProfile,
         airport,
         equipment: equipmentResult.data || equipmentResult || [],

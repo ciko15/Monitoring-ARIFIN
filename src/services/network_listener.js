@@ -1716,7 +1716,7 @@ class NetworkListenerService {
                             lastWarnAt = Date.now();
                             console.warn(`[LLZ-SNIFFER] ${name}: 0 paket dalam ${zeroWindows * 10}s pada iface "${interfaceInUse}" (filter: ${captureFilter}). ` +
                                 `Ping bisa normal tetapi data tidak mengalir jika port mirror/SPAN belum diarahkan ke NIC ini. ` +
-                                `Set network_interface pada data source bila perlu.`);
+                                `Pastikan arah port mirror/SPAN sudah benar ke interface server.`);
                         }
                     }
                     if (stats.packets === 0 && stats.extractFail > 0) {
@@ -2318,6 +2318,8 @@ class NetworkListenerService {
             multicast_ip: mcastIp,
             multicast_port: multicast_port || port,
             timeout_ms: timeout_ms || 5000,
+            cat021_edition: source.cat021_edition || extraCfg.cat021_edition || extraCfg.asterix_version || extraCfg.cat021_version || undefined,
+            parser_config: extraCfg,
         });
 
         // Jika koordinat data source kosong, ambil dari branch_profile (bandara aktif)
@@ -2426,7 +2428,7 @@ class NetworkListenerService {
         }, 5000);
 
         this._asterixTimers.set(id, timeoutCheck);
-        console.log(`[Asterix] Listener started: ${name} (${mcastIp}:${port} / ${parserId})${parserId === 'asterix_adsb' ? ` station=${parser._name} sac/sic=${parser._sac}/${parser._sic}` : ''}`);
+        console.log(`[Asterix] Listener started: ${name} (${mcastIp}:${port} / ${parserId})${parserId === 'asterix_adsb' ? ` station=${parser._name} sac/sic=${parser._sac}/${parser._sic} cat021_edition=${parser._cat021Edition || 'auto'}` : ''}`);
     }
 
     startMarcRseListener(source) {

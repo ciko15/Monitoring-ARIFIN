@@ -824,8 +824,6 @@ window.showAddDataSourceForm = async function (equipmentId, editSource = null) {
     if (ipInput) ipInput.value = editSource.ip_address || '';
     if (supCategorySelect) supCategorySelect.value = editSource.sup_category || '';
     if (portInput) portInput.value = editSource.tcp_port || editSource.udp_port || '';
-    const ifaceInput = document.getElementById('dataSourceNetworkInterface');
-    if (ifaceInput) ifaceInput.value = editSource.network_interface || '';
     if (latInput) latInput.value = editSource.latitude || '';
     if (lngInput) lngInput.value = editSource.longitude || '';
 
@@ -852,12 +850,21 @@ window.showAddDataSourceForm = async function (equipmentId, editSource = null) {
       const srcLon = editSource.lon !== undefined && editSource.lon !== null ? editSource.lon : (editSource.lng !== undefined && editSource.lng !== null ? editSource.lng : (extra.lon !== undefined ? extra.lon : (extra.lng !== undefined ? extra.lng : '')));
       if (document.getElementById('asterixLat')) document.getElementById('asterixLat').value = srcLat;
       if (document.getElementById('asterixLon')) document.getElementById('asterixLon').value = srcLon;
+      const editionGroup = document.getElementById('asterixAdsbEditionGroup');
+      const editionSelect = document.getElementById('asterixCat021Edition');
+      const isAdsbSource = editSource.parsing_id === 'asterix_adsb';
+      if (editionGroup) editionGroup.style.display = isAdsbSource ? 'block' : 'none';
+      if (editionSelect) editionSelect.value = isAdsbSource ? (editSource.cat021_edition || extra.cat021_edition || 'auto') : 'auto';
     } else if (astDiv) {
       astDiv.style.display = 'none';
       if (document.getElementById('asterixSac')) document.getElementById('asterixSac').value = '';
       if (document.getElementById('asterixSic')) document.getElementById('asterixSic').value = '';
       if (document.getElementById('asterixLat')) document.getElementById('asterixLat').value = '';
       if (document.getElementById('asterixLon')) document.getElementById('asterixLon').value = '';
+      const editionGroup = document.getElementById('asterixAdsbEditionGroup');
+      const editionSelect = document.getElementById('asterixCat021Edition');
+      if (editionGroup) editionGroup.style.display = 'none';
+      if (editionSelect) editionSelect.value = 'auto';
     }
 
     // Populate T6TV extra fields if editing
@@ -1050,6 +1057,8 @@ window.showAddDataSourceForm = async function (equipmentId, editSource = null) {
       if (marcPaeExtra) marcPaeExtra.style.display = templateSelect.value === 'marc_pae' ? 'block' : 'none';
       if (snmpExtra) snmpExtra.style.display = isSnmp ? 'block' : 'none';
       if (astExtra) astExtra.style.display = isAsterix ? 'block' : 'none';
+      const astEditionGroup = document.getElementById('asterixAdsbEditionGroup');
+      if (astEditionGroup) astEditionGroup.style.display = templateSelect.value === 'asterix_adsb' ? 'block' : 'none';
       if (pm5350Extra) pm5350Extra.style.display = isPm5350 ? 'block' : 'none';
       if (tempHumExtra) tempHumExtra.style.display = isTempHum ? 'block' : 'none';
       if (iologikExtra) {
@@ -1149,8 +1158,6 @@ window.showAddDataSourceForm = async function (equipmentId, editSource = null) {
     const isSnmpTemplate = isSnmpParsingId(templateSelect.value);
     const normalizedPort = isSnmpTemplate ? null : (portInput.value ? portInput.value : null);
 
-    const ifaceInput = document.getElementById('dataSourceNetworkInterface');
-
     const payload = {
       name: nameInput.value,
       ip_address: ipInput.value,
@@ -1158,7 +1165,6 @@ window.showAddDataSourceForm = async function (equipmentId, editSource = null) {
       sup_category: supCategorySelect ? supCategorySelect.value : null,
       parsing_id: templateSelect.value,
       tcp_port: normalizedPort,
-      network_interface: ifaceInput && ifaceInput.value ? ifaceInput.value.trim() : null,
       latitude: latInput.value,
       longitude: lngInput.value,
       extra_config: templateSelect.value === 'vhf_t6tv' ? JSON.stringify({
@@ -1205,6 +1211,9 @@ window.showAddDataSourceForm = async function (equipmentId, editSource = null) {
         sic: document.getElementById('asterixSic') && document.getElementById('asterixSic').value ? parseInt(document.getElementById('asterixSic').value, 10) : 0,
         lat: document.getElementById('asterixLat') && document.getElementById('asterixLat').value !== '' ? parseFloat(document.getElementById('asterixLat').value) : null,
         lon: document.getElementById('asterixLon') && document.getElementById('asterixLon').value !== '' ? parseFloat(document.getElementById('asterixLon').value) : null,
+        ...((templateSelect.value === 'asterix_adsb') ? {
+          cat021_edition: document.getElementById('asterixCat021Edition') ? document.getElementById('asterixCat021Edition').value : 'auto'
+        } : {}),
         protocol: 'udp'
       } : {}),
 

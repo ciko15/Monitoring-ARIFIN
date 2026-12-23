@@ -340,7 +340,10 @@ class EquipmentService {
             // BUGFIX: Jika statusnya Offline/Disconnect tapi network_listener gagal mengirimkan dashData 
             // (misal karena _lkgvCache kosong saat baru restart), paksa ubah cache.mergedData menjadi '-'
             const isDead = String(finalStatus || '').toLowerCase() === 'disconnect' || String(finalStatus || '').toLowerCase() === 'offline' || String(finalStatus || '').toLowerCase() === 'error';
-            const parsingId = parsedData.parsing_id || parsedData.source_parsing_id || '';
+            const parsingId = parsedData.parsing_id
+                || parsedData.source_parsing_id
+                || (connectionType && connectionType !== 'system' ? connectionType : '')
+                || '';
             const isPersistentStreamOrMeter = parsingId.includes('ils_') || parsingId.includes('pm5560') || parsingId.includes('diris') || parsingId.includes('dse7320');
             if (isDead && !isPersistentStreamOrMeter) {
                 // Dashify rekursif: struktur objek nested tetap utuh sehingga bisa
