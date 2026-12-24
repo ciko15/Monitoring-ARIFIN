@@ -167,6 +167,60 @@ function mergeMirror(primary, fallback) {
     return out;
 }
 
+function decodeLegacyGpMeasurement(pkt, channel, txMain, txStby, isRemote) {
+    const val52 = readFloat(pkt, 52);
+    if (val52 === null) return null;
+
+    const ddm56 = readFloat(pkt, 56);
+    const ddm56Pct = ddm56 !== null ? ddm56 * 100 : null;
+
+    // Bedakan paket STANDBY (val52 ~105.8%) vs EXECUTIVE (val52 ~99.4%)
+    const isStandbyFrame =
+        (val52 >= GP_STBY_RF_MIN && val52 <= GP_STBY_RF_MAX) ||
+        (val52 > GP_EXEC_RF_MAX && val52 < GP_STBY_RF_MIN &&
+            ddm56Pct !== null && ddm56Pct <= GP_STBY_DDM_MAX);
+
+    if (isStandbyFrame) {
+        const params = {};
+        for (const [key, off] of Object.entries(STBY_OFFSETS)) {
+            let val = readFloat(pkt, off);
+            if (val === null) continue;
+            val = DDM_X100.has(key) ? parseFloat((val * 100).toFixed(2)) : parseFloat(val.toFixed(2));
+            params[key] = val;
+        }
+        return {
+            type: 'STANDBY_DATA',
+            frameLen: 92,
+            channel,
+            tx_main: txMain,
+            tx_stby: txStby,
+            is_remote: isRemote,
+            params
+        };
+    }
+
+    if (val52 >= GP_EXEC_RF_MIN && val52 <= GP_EXEC_RF_MAX) {
+        const params = {};
+        for (const [key, off] of Object.entries(EXEC_OFFSETS)) {
+            let val = readFloat(pkt, off);
+            if (val === null) continue;
+            val = DDM_X100.has(key) ? parseFloat((val * 100).toFixed(2)) : parseFloat(val.toFixed(2));
+            params[key] = val;
+        }
+        return {
+            type: 'EXECUTIVE_DATA',
+            frameLen: 92,
+            channel,
+            tx_main: txMain,
+            tx_stby: txStby,
+            is_remote: isRemote,
+            params
+        };
+    }
+
+    return null;
+}
+
 function decodePktC(pkt) {
     if (!pkt || pkt.length < 55) return null;
     if (pkt[0] !== 0x11 || pkt[1] !== 0x8D) return null;
@@ -177,6 +231,8 @@ function decodePktC(pkt) {
 
     const isRemote = !!(byte2 & 0x80);
     const tx1IsMain = !!(byte2 & 0x40);
+    const txMain = tx1IsMain ? 'TX1' : 'TX2';
+    const txStby = tx1IsMain ? 'TX2' : 'TX1';
 
     // 1. Frame Subtype 0x0C membawa telemetri EXECUTIVE MEASUREMENT (CRS Pos, CRS Width, CLR Width, GP ANGLE)
     if (subtype === 0x0C) {
@@ -233,81 +289,50 @@ function decodePktC(pkt) {
         return null;
     }
 
-    // 2. Frame Subtype 0x01 (Byte4 0x40 = MON1, 0x10 = MON2): Membawa telemetri RF
-    if (subtype === 0x01 && (byte4 === 0x40 || byte4 === 0x10)) {
+    // 2. Frame Subtype 0x01 (Byte4 0x40/0x00 = MON1, 0x10 = MON2): telemetri RF legacy.
+    //    Menerima juga respons polling ACTIVE (byte4 0x00/0x10) selain stream PASSIVE 0x40.
+    if (subtype === 0x01 && (byte4 === 0x40 || byte4 === 0x00 || byte4 === 0x10)) {
         const channel = (byte4 === 0x10) ? 'MON2' : 'MON1';
-        const val52 = readFloat(pkt, 52);
-        if (!val52) return null;
-
-        const ddm56 = readFloat(pkt, 56);
-        const ddm56Pct = ddm56 !== null ? ddm56 * 100 : null;
-
-        // Bedakan paket STANDBY (val52 ~105.8%) vs EXECUTIVE (val52 ~99.4%)
-        const isStandbyFrame =
-            (val52 >= GP_STBY_RF_MIN && val52 <= GP_STBY_RF_MAX) ||
-            (val52 > GP_EXEC_RF_MAX && val52 < GP_STBY_RF_MIN &&
-                ddm56Pct !== null && ddm56Pct <= GP_STBY_DDM_MAX);
-
-        if (isStandbyFrame) {
-            // PAKET STANDBY MEASUREMENT
-            const params = {};
-            for (const [key, off] of Object.entries(STBY_OFFSETS)) {
-                let val = readFloat(pkt, off);
-                if (val === null) continue;
-                val = DDM_X100.has(key) ? parseFloat((val * 100).toFixed(2)) : parseFloat(val.toFixed(2));
-                params[key] = val;
-            }
-            return {
-                type: 'STANDBY_DATA',
-                frameLen: 92,
-                channel,
-                tx_main: tx1IsMain ? 'TX1' : 'TX2',
-                tx_stby: tx1IsMain ? 'TX2' : 'TX1',
-                is_remote: isRemote,
-                params
-            };
-        } else if (val52 >= GP_EXEC_RF_MIN && val52 <= GP_EXEC_RF_MAX) {
-            // PAKET EXECUTIVE MEASUREMENT (CRS Pos RF Level ~99.4%)
-            const params = {};
-            for (const [key, off] of Object.entries(EXEC_OFFSETS)) {
-                let val = readFloat(pkt, off);
-                if (val === null) continue;
-                val = DDM_X100.has(key) ? parseFloat((val * 100).toFixed(2)) : parseFloat(val.toFixed(2));
-                params[key] = val;
-            }
-            return {
-                type: 'EXECUTIVE_DATA',
-                frameLen: 92,
-                channel,
-                tx_main: tx1IsMain ? 'TX1' : 'TX2',
-                tx_stby: tx1IsMain ? 'TX2' : 'TX1',
-                is_remote: isRemote,
-                params
-            };
-        }
+        const legacy = decodeLegacyGpMeasurement(pkt, channel, txMain, txStby, isRemote);
+        if (legacy) return legacy;
     }
 
-    // 3. Frame Subtype 0x0E (Byte4 0xA4): Membawa Executive Measurement dari alat
-    if (subtype === 0x0E && byte4 === 0xA4) {
-        const val80 = readFloat(pkt, 80);
-        if (val80 !== null && val80 >= 80.0 && val80 <= 120.0) {
-            const params = {
-                RF_POWER: parseFloat(val80.toFixed(2))
-            };
-            const f84 = readFloat(pkt, 84);
-            if (f84 !== null) params.DDM_COURSE = parseFloat((f84 * 100).toFixed(2));
-            const f88 = readFloat(pkt, 88);
-            if (f88 !== null) params.CARRIER_PWR = parseFloat(f88.toFixed(2));
+    // 3. Frame Subtype 0x0E:
+    //    - Respons polling Standby MON 1/MON 2 (byte4 0x00/0x10/0x40) memakai layout legacy 52+
+    //    - Varian byte4 0xA4 memakai layout lama offset 80+ (Executive MON2)
+    if (subtype === 0x0E) {
+        if (byte4 !== 0xA4) {
+            const channel = (byte4 === 0x10) ? 'MON2' : 'MON1';
+            const legacy = decodeLegacyGpMeasurement(pkt, channel, txMain, txStby, isRemote);
+            if (legacy) return legacy;
+        }
 
-            return {
-                type: 'EXECUTIVE_DATA',
-                frameLen: 92,
-                channel: 'MON2',
-                tx_main: tx1IsMain ? 'TX1' : 'TX2',
-                tx_stby: tx1IsMain ? 'TX2' : 'TX1',
-                is_remote: isRemote,
-                params
-            };
+        if (byte4 === 0xA4) {
+            const val80 = readFloat(pkt, 80);
+            if (val80 !== null && val80 >= 80.0 && val80 <= 120.0) {
+                const params = {
+                    RF_POWER: parseFloat(val80.toFixed(2))
+                };
+                const f84 = readFloat(pkt, 84);
+                if (f84 !== null) params.DDM_COURSE = parseFloat((f84 * 100).toFixed(2));
+                const f88 = readFloat(pkt, 88);
+                if (f88 !== null) params.CARRIER_PWR = parseFloat(f88.toFixed(2));
+
+                return {
+                    type: 'EXECUTIVE_DATA',
+                    frameLen: 92,
+                    channel: 'MON2',
+                    tx_main: txMain,
+                    tx_stby: txStby,
+                    is_remote: isRemote,
+                    params
+                };
+            }
+
+            // Fallback: sebagian firmware mengirim Standby MON2 pada 0x0E byte4 0xA4
+            // dengan layout legacy 52+.
+            const legacy = decodeLegacyGpMeasurement(pkt, 'MON2', txMain, txStby, isRemote);
+            if (legacy) return legacy;
         }
     }
 
@@ -651,6 +676,11 @@ class IlsGpThales421Parser extends BaseParser {
                 { bytes: buildThalesFrame([0x05, 0x00, 0xE0, 0x06, 0xE9, 0x06, nextSeq(), 0x12, 0x01, 0x01, 0x40, 0x00, 0x00]), label: 'GP_POLL_STATUS' },
                 { bytes: buildThalesFrame([0x05, 0x00, 0xE0, 0x06, 0xE9, 0x06, nextSeq(), 0x12, 0x01, 0x0C, 0x00, 0x00, 0x00]), label: 'GP_EXEC_MON1' },
                 { bytes: buildThalesFrame([0x05, 0x00, 0xE0, 0x06, 0xE9, 0x06, nextSeq(), 0x12, 0x01, 0x0C, 0x10, 0x00, 0x00]), label: 'GP_EXEC_MON2' },
+                // Standby Measurement (Subtype 0x0E) MON 1 & MON 2 agar mode ACTIVE
+                // tetap mengeluarkan data Standby, sama seperti LLZ.
+                { bytes: buildThalesFrame([0x05, 0x00, 0xE0, 0x06, 0xE9, 0x06, nextSeq(), 0x12, 0x01, 0x0E, 0x00, 0x00, 0x00]), label: 'GP_STBY_MON1' },
+                { bytes: buildThalesFrame([0x05, 0x00, 0xE0, 0x06, 0xE9, 0x06, nextSeq(), 0x12, 0x01, 0x0E, 0x10, 0x00, 0x00]), label: 'GP_STBY_MON2' },
+                { bytes: buildThalesFrame([0x05, 0x00, 0xE0, 0x06, 0xE9, 0x06, nextSeq(), 0x12, 0x01, 0x0E, 0xA4, 0x00, 0x00]), label: 'GP_STBY_MON2_ALT' },
                 { bytes: buildThalesFrame([0x05, 0x00, 0xE0, 0x06, 0xE9, 0x06, nextSeq(), 0x12, 0x01, 0x1A, 0x20, 0x00, 0x00]), label: 'GP_PSU_TX1' },
                 { bytes: buildThalesFrame([0x05, 0x00, 0xE0, 0x06, 0xE9, 0x06, nextSeq(), 0x12, 0x01, 0x1A, 0x30, 0x00, 0x00]), label: 'GP_PSU_TX2' }
             );
@@ -672,7 +702,7 @@ class IlsGpThales421Parser extends BaseParser {
         return this._mode;
     }
 
-    getLastData() { return this._lastDecoded ? this._lastDecoded.params : {}; }
+    getLastData() { return this._lastDecoded ? this._buildOutput(this._lastDecoded, true).data : {}; }
     reset() {
         this._buf = Buffer.alloc(0);
         // Koneksi baru selalu dimulai dari PASSIVE; mode ACTIVE hanya dipakai

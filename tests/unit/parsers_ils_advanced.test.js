@@ -193,6 +193,54 @@ describe('ILS Thales 421 (LLZ & GP)', () => {
         expect(p3.isHeartbeat(Buffer.from([0x13, 0x00, 0xF8, 0x06]))).toBe(true);
         expect(p3.getHeartbeatReply()).toEqual(Buffer.from([0x13, 0x00, 0xF9, 0x06]));
         expect(p3.getMode()).toBe('PASSIVE');
+        expect(p3.getLastData().ps_tx1_v5).toBe(5.01);
+    });
+
+    test('GP: mode ACTIVE meminta Executive, Standby MON1/MON2, PSU dan 0x0E ter-decode', () => {
+        const parser = new GpThales();
+        parser._lastDataTime = Date.now() - 5000;
+        const reqs = parser.getPollRequests();
+        const labels = reqs.map(r => r.label);
+        expect(labels).toContain('GP_EXEC_MON1');
+        expect(labels).toContain('GP_EXEC_MON2');
+        expect(labels).toContain('GP_STBY_MON1');
+        expect(labels).toContain('GP_STBY_MON2');
+        expect(labels).toContain('GP_STBY_MON2_ALT');
+        expect(labels).toContain('GP_PSU_TX1');
+        expect(labels).toContain('GP_PSU_TX2');
+        expect(reqs.find(r => r.label === 'GP_STBY_MON1').bytes.includes(Buffer.from([0x12, 0x01, 0x0E, 0x00]))).toBe(true);
+        expect(reqs.find(r => r.label === 'GP_STBY_MON2').bytes.includes(Buffer.from([0x12, 0x01, 0x0E, 0x10]))).toBe(true);
+
+        const stbyFrame = (byte4) => thalesFrame({
+            size: 92, subtype: 0x0E, byte4,
+            floats: { 52: 105.8, 56: -0.124, 60: 79.9, 66: 98.3, 70: 0.192, 74: 80.8, 78: 100.3, 82: 0.3046, 86: 77.5 }
+        });
+        const p2 = new GpThales();
+        let res = p2.parse(stbyFrame(0x00));
+        expect(res.data._mode).toBe('PASSIVE');
+        expect(res.data.stby_mon1_csb1_rf).toBe(105.8);
+        expect(res.data.stby_mon1_csb1_ddm).toBe(-12.4);
+        expect(res.data.stby_mon1_width_ddm).toBe(19.2);
+        expect(res.data.stby_mon1_clr_rf).toBe(100.3);
+        expect(res.data.stby_mon2_csb1_rf).toBe(105.8);
+
+        res = p2.parse(stbyFrame(0x10));
+        expect(res.data.stby_mon2_width_rf).toBe(98.3);
+        expect(res.data.stby_mon2_stale).toBe(false);
+
+        const exec0e = thalesFrame({
+            size: 92, subtype: 0x0E, byte4: 0x00,
+            floats: { 52: 99.4, 56: -0.0008, 60: 73.7, 68: 97.3, 72: 16.0, 76: 73.7, 80: 110.4, 84: 29.8, 88: 79.6 }
+        });
+        res = p2.parse(exec0e);
+        expect(res.data.exec_mon1_rf).toBe(99.4);
+        expect(res.data.exec_mon1_ddm).toBe(-0.08);
+        expect(res.data.exec_mon1_stale).toBe(false);
+
+        const lastData = p2.getLastData();
+        expect(lastData.exec_mon1_rf).toBe(99.4);
+        expect(lastData.stby_mon1_csb1_rf).toBe(105.8);
+        expect(lastData.stby_mon2_width_ddm).toBe(19.2);
     });
 });
 

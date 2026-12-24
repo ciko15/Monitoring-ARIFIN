@@ -1309,6 +1309,10 @@ class NetworkListenerService {
         let stopped = false;
         let reconnectTimer = null;
         let pollTimer = null;
+        let diagTimer = null;
+        let rxByteCount = 0;
+        let lastRxTime = 0;
+        let lastTxTime = 0;
 
         const scheduleReconnect = () => {
             if (stopped || reconnectTimer) return;
@@ -1329,6 +1333,14 @@ class NetworkListenerService {
                 try { socket.destroy(); } catch (e) { }
                 socket = null;
             }
+            if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+            if (diagTimer) { clearInterval(diagTimer); diagTimer = null; }
+            rxByteCount = 0;
+            lastRxTime = 0;
+            lastTxTime = 0;
+            // Bersihkan buffer parsial dari koneksi sebelumnya tanpa menghapus cache
+            // pengukuran terakhir (LLZ/GP reset hanya mengosongkan buffer & mode).
+            if (parser && typeof parser.reset === 'function') parser.reset();
 
             socket = new net.Socket();
             // Aktifkan TCP keepalive agar koneksi tidak diputus oleh router/firewall/NAT di jaringan bandara
@@ -1393,11 +1405,7 @@ class NetworkListenerService {
 
             if (!this._lastHeartbeatReply) this._lastHeartbeatReply = new Map();
 
-            let rxByteCount = 0;
-            let lastRxTime = 0;
-            let lastTxTime = 0;
-
-            const diagTimer = setInterval(() => {
+            diagTimer = setInterval(() => {
                 if (stopped) return;
                 const now = Date.now();
                 const secSinceRx = lastRxTime > 0 ? Math.round((now - lastRxTime) / 1000) : 'never';
@@ -1463,7 +1471,8 @@ class NetworkListenerService {
             socket.on('close', () => {
                 console.log(`[LLZ-TCP] Connection closed for ${name} (${ip_address}:${port}). Auto-reconnecting...`);
                 reportDisconnect('close');
-                if (pollTimer) clearInterval(pollTimer);
+                if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+                if (diagTimer) { clearInterval(diagTimer); diagTimer = null; }
                 this.activeListeners.delete(id);
                 scheduleReconnect();
             });

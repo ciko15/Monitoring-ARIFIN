@@ -258,4 +258,23 @@ console.log('\n=== GP: subtype 0x0C, Power Supply 0x1A, parameter legacy ===');
     ok('standby belum ada -> stale', res.data.stby_mon1_stale === true);
 }
 
+console.log('\n=== GP: mode ACTIVE meminta Executive + Standby + PSU ===');
+{
+    const parser = new GpParser();
+    parser._lastDataTime = Date.now() - 5000;
+    const reqs = parser.getPollRequests();
+    const labels = reqs.map(r => r.label);
+    ok('request GP_STBY_MON1 dikirim', labels.includes('GP_STBY_MON1'));
+    ok('request GP_STBY_MON2 dikirim', labels.includes('GP_STBY_MON2'));
+    ok('request GP_PSU_TX1 dikirim', labels.includes('GP_PSU_TX1'));
+
+    const stby0e = frame({
+        size: 92, subtype: 0x0E, byte4: 0x00,
+        floats: { 52: 105.8, 56: -0.124, 60: 79.9, 66: 98.3, 70: 0.192, 74: 80.8, 78: 100.3, 82: 0.3046, 86: 77.5 }
+    });
+    const res = parser.parse(stby0e);
+    ok('GP 0x0E Standby MON1 ter-decode', res.data.stby_mon1_csb1_rf === 105.8 && res.data.stby_mon1_width_ddm === 19.2);
+    ok('GP 0x0E kembali PASSIVE', res.data._mode === 'PASSIVE' && parser.getPollRequests().length === 0);
+}
+
 console.log(`\nSEMUA ${passed} PEMERIKSAAN LULUS`);

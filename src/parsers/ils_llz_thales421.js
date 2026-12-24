@@ -756,7 +756,7 @@ class IlsLlzThales421Parser extends BaseParser {
         }
         return this._mode;
     }
-    getLastData()       { return this._lastDecoded ? this._lastDecoded.params : {}; }
+    getLastData()       { return this._lastDecoded ? this._buildOutput(this._lastDecoded, true).data : {}; }
     reset() {
         this._buf = Buffer.alloc(0);
         // Koneksi baru selalu dimulai dari PASSIVE; mode ACTIVE hanya dipakai
